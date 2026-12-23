@@ -17,6 +17,7 @@ pub mod rng;
 pub mod scenario;
 pub mod server;
 pub mod store;
+pub mod summary;
 pub mod types;
 pub mod worker_pool;
 
@@ -24,11 +25,12 @@ pub use engine::{simulate, simulate_with_progress};
 pub use error::{Error, Result};
 pub use inference::{CompletionRequest, CompletionResponse, Model, OpenAiCompat, ScriptedModel};
 pub use providers::{CloudModel, ProviderPreset, PRESETS};
-pub use report::render_markdown;
+pub use report::{render_markdown, render_multi_markdown};
 pub use rng::Rng;
 pub use scenario::{AgentSpec, Entity, KnowledgeMap, Relation, Scenario};
 pub use server::{serve, serve_loop, AppState, StaticFile};
 pub use store::Store;
+pub use summary::{summarize, MultiRunSummary, OutcomeShare, SeedOutcome};
 pub use types::{
     ActionKind, ActionRecord, Agent, AgentFinal, GroupStat, Post, PostKind, ProgressEvent,
     RawAction, RoundSnapshot, RunResult, RunSummary, StoredRun,

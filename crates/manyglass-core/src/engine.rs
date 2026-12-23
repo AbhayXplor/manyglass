@@ -88,11 +88,20 @@ fn snapshot(round: u32, agents: &[Agent], posts: usize, actions: usize) -> Round
     }
 }
 
+/// Placeholder strings from the JSON template that weak models copy back.
+/// They are not real content and must never become posts or reasons.
+fn is_template_echo(text: &str) -> bool {
+    matches!(
+        text.trim().to_ascii_lowercase().as_str(),
+        "max 15 words" | "max 12 words" | "max 22 words"
+    )
+}
+
 fn text_or_fallback(text: &str, why: &str) -> String {
     let trimmed = text.trim();
-    if !trimmed.is_empty() {
+    if !trimmed.is_empty() && !is_template_echo(trimmed) {
         trimmed.to_string()
-    } else if !why.trim().is_empty() {
+    } else if !why.trim().is_empty() && !is_template_echo(why) {
         why.trim().to_string()
     } else {
         "(no text)".to_string()
@@ -192,7 +201,24 @@ pub fn simulate_with_progress(
             // Author of the post this agent engaged with, for the social pull.
             let mut target_author: Option<usize> = None;
 
-            match raw.action {
+            // On an empty feed there is nothing to like, reply to, or repost.
+            // If a model picks one of those anyway and gives real text, treat it
+            // as a new post so the discussion can start. This avoids a dead
+            // feed where round after round nobody can engage with anything.
+            let action = if feed.is_empty()
+                && matches!(
+                    raw.action,
+                    ActionKind::Like | ActionKind::Reply | ActionKind::Repost
+                )
+                && !raw.text.trim().is_empty()
+                && !is_template_echo(&raw.text)
+            {
+                ActionKind::Post
+            } else {
+                raw.action
+            };
+
+            match action {
                 ActionKind::Post => {
                     let text = text_or_fallback(&raw.text, &raw.why);
                     posts.push(Post {

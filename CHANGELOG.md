@@ -36,6 +36,8 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 - Multi-seed runs (M3 start): `summarize()` aggregates outcome shares, mean view mean/sd/min/max, and per-seed rows; `render_multi_markdown()` renders a summary report; CLI `run --runs N` runs seeds `S..S+N-1`, saves each run, and prints the outcome distribution.
 - Research notes: `docs/research/methods.md` (crowd-dynamics review) and `docs/research/m2-real-run.md` (real Qwen2.5-0.5B baseline vs improved results on `examples/manyglass-review.json`).
 - `examples/manyglass-review.json` (Manyglass project review scenario) and `scripts/analyze_run.py` (run quality readout).
+- Empty-feed handling: the prompt tells agents to post or ignore when the feed is empty; a target action with real text on an empty feed becomes a post; template placeholders (`max 15 words`, etc.) are never used as content.
+- Web UI: SmolLM2-360M marked as weak JSON with a tip to pick 1B or larger; browser WebGPU live check results added to the research notes.
 
 <!--
 Add entries under Unreleased as you work:

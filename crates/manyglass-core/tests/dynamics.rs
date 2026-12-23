@@ -176,6 +176,82 @@ fn missing_targets_still_become_ignore_without_pull() {
 }
 
 #[test]
+fn empty_feed_target_action_with_text_becomes_a_post() {
+    struct LikesOnEmptyFeed;
+    impl Model for LikesOnEmptyFeed {
+        fn name(&self) -> &str {
+            "empty-feed-test"
+        }
+        fn complete(&self, _request: &CompletionRequest) -> Result<CompletionResponse> {
+            Ok(CompletionResponse {
+                text: r#"{"action":"like","target":null,"delta":2,"why":"nothing here yet","text":"Let us start the discussion."}"#.into(),
+            })
+        }
+    }
+
+    let scenario: Scenario = serde_json::from_str(
+        r#"{
+          "title": "Empty feed test",
+          "seed_text": "Tiny test.",
+          "question": "Which way?",
+          "options": ["Low", "High"],
+          "rounds": 1,
+          "agents": [
+            { "name": "A", "stance": 50, "activity": 1.0 },
+            { "name": "B", "stance": 50, "activity": 1.0 }
+          ]
+        }"#,
+    )
+    .unwrap();
+    let result = simulate(&scenario, 1, Some(1), &LikesOnEmptyFeed).unwrap();
+    assert_eq!(result.posts.len(), 1, "first agent starts the discussion");
+    assert_eq!(
+        result.actions.iter().filter(|a| a.kind == "post").count(),
+        1
+    );
+    assert_eq!(
+        result.actions.iter().filter(|a| a.kind == "like").count(),
+        1,
+        "second agent now has a feed and likes that post"
+    );
+    assert!(result.actions.iter().all(|a| a.kind != "ignore"));
+    assert_eq!(result.posts[0].text, "Let us start the discussion.");
+}
+
+#[test]
+fn template_echo_never_becomes_post_content() {
+    struct EchoesTemplate;
+    impl Model for EchoesTemplate {
+        fn name(&self) -> &str {
+            "template-echo-test"
+        }
+        fn complete(&self, _request: &CompletionRequest) -> Result<CompletionResponse> {
+            Ok(CompletionResponse {
+                text: r#"{"action":"like","target":null,"delta":0,"why":"max 12 words","text":"max 15 words"}"#.into(),
+            })
+        }
+    }
+
+    let scenario: Scenario = serde_json::from_str(
+        r#"{
+          "title": "Echo test",
+          "seed_text": "Tiny test.",
+          "question": "Which way?",
+          "options": ["Low", "High"],
+          "rounds": 2,
+          "agents": [
+            { "name": "A", "stance": 50, "activity": 1.0 },
+            { "name": "B", "stance": 50, "activity": 1.0 }
+          ]
+        }"#,
+    )
+    .unwrap();
+    let result = simulate(&scenario, 1, Some(2), &EchoesTemplate).unwrap();
+    assert!(result.posts.is_empty(), "placeholder text is not a post");
+    assert!(result.actions.iter().all(|a| a.kind == "ignore"));
+}
+
+#[test]
 fn social_pull_rules_hold() {
     let up = social_pull("like", 40.0, 60.0, 80.0);
     let down = social_pull("like", 60.0, 40.0, 80.0);

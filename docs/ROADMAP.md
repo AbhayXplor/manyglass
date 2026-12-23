@@ -26,9 +26,10 @@ Milestones are intentionally small. Each one ends with working software, tests, 
 - [ ] Stronger crowd dynamics (bounded confidence, exposure weighting) after research review
 
 ## M3 — Many runs and readout
-- [ ] Run the same scenario N times with different seeds
-- [ ] Outcome distribution, timelines, swing groups
+- [x] Run the same scenario N times with different seeds
+- [x] Outcome distribution, timelines, swing groups
 - [ ] Report with quotes, probabilities, and confidence note
+- [ ] Outcome distribution and multi-run reports in the web UI
 - [ ] Counterfactual fork: inject an event, compare timelines
 - [ ] Chat with any agent
 

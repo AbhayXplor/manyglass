@@ -1,5 +1,6 @@
 //! Readout: turn a run into a readable report.
 
+use crate::summary::MultiRunSummary;
 use crate::types::StoredRun;
 
 /// Render a stored run as Markdown.
@@ -98,5 +99,62 @@ pub fn render_markdown(run: &StoredRun) -> String {
     );
     out.push_str("- One run is one sample. Run several seeds before you trust a pattern.\n");
     out.push_str("- The outcome bucket is a simple mapping of the mean view to the option list.\n");
+    out
+}
+
+/// Render a multi-seed summary as Markdown.
+pub fn render_multi_markdown(summary: &MultiRunSummary) -> String {
+    let mut out = String::new();
+    out.push_str(&format!("# {} — {} runs\n\n", summary.title, summary.runs));
+    out.push_str(&format!("**Question:** {}\n\n", summary.question));
+    out.push_str(&format!(
+        "- Model: `{}`\n- Runs: {}\n- Rounds per run: {}\n- Seeds: {}\n\n",
+        summary.model,
+        summary.runs,
+        summary.rounds,
+        summary
+            .per_run
+            .iter()
+            .map(|r| r.seed.to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    ));
+
+    out.push_str("## Outcome distribution\n\n| Option | Runs | Share |\n|---|---:|---:|\n");
+    for share in &summary.outcomes {
+        out.push_str(&format!(
+            "| {} | {} | {:.0}% |\n",
+            share.option,
+            share.count,
+            share.share * 100.0
+        ));
+    }
+
+    out.push_str(&format!(
+        "\n## Mean view\n\nMean **{:.1}**/100, standard deviation {:.1}, range {:.1} to {:.1}.\n\n",
+        summary.mean_stance_mean,
+        summary.mean_stance_sd,
+        summary.mean_stance_min,
+        summary.mean_stance_max
+    ));
+
+    out.push_str("## Per seed\n\n| Seed | Mean view | Outcome |\n|---:|---:|---|\n");
+    for run in &summary.per_run {
+        out.push_str(&format!(
+            "| {} | {:.1} | {} |\n",
+            run.seed,
+            run.mean_stance,
+            run.outcome.as_deref().unwrap_or("(no match)")
+        ));
+    }
+
+    out.push_str("\n## Caveats\n\n");
+    out.push_str(&format!(
+        "- Shares come from {} simulated runs, not real people. Small counts give coarse shares (steps of {:.0}%).\n",
+        summary.runs,
+        100.0 / summary.runs as f32
+    ));
+    out.push_str("- Model sampling changes per seed. Run more seeds before trusting a share.\n");
+    out.push_str("- Compare with a base rate and a single big model before treating a share as a forecast.\n");
     out
 }

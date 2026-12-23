@@ -33,6 +33,7 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 - CLI: `serve [--port 8787] [--data DIR]` opens the local web UI.
 - Dependabot: removed the `npm` entry because `web/` has no Node build step.
 - Crowd dynamics: lenient action parsing (recovers cut-off JSON), prompt field order that puts key fields first, bounded-confidence social pull on like/reply/repost, target-less engagement falls back to the newest feed item, feed ranking by follows/likes/similarity/recency with one outside-follow slot, and round-by-round reach decay.
+- Multi-seed runs (M3 start): `summarize()` aggregates outcome shares, mean view mean/sd/min/max, and per-seed rows; `render_multi_markdown()` renders a summary report; CLI `run --runs N` runs seeds `S..S+N-1`, saves each run, and prints the outcome distribution.
 
 <!--
 Add entries under Unreleased as you work:

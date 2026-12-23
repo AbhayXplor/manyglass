@@ -136,6 +136,11 @@ Use a real OpenAI-compatible model instead of the test backend:
 export OPENAI_API_KEY=...
 ./target/release/manyglass run examples/harbor-fees.json \
   --backend openai --base-url https://openrouter.ai/api/v1 --model qwen/qwen3-8b --seed 1
+
+# Run 5 seeds and print outcome shares (one seed is one sample)
+./target/release/manyglass run examples/manyglass-review.json \
+  --backend openai --base-url http://127.0.0.1:8765/v1 --model local \
+  --seed 1 --runs 5 --report summary.md
 ```
 
 Measured on Windows 11 (release build): binary **3.1 MB**; one 8-round, 12-agent run stored in a **72 KB** database file.

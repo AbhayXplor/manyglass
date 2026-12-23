@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use manyglass_core::{
-    providers, render_markdown, serve, simulate, AppState, CloudModel, Error, Model, OpenAiCompat,
-    Scenario, ScriptedModel, StaticFile, Store,
+    providers, render_markdown, render_multi_markdown, serve, simulate, summarize, AppState,
+    CloudModel, Error, Model, OpenAiCompat, Scenario, ScriptedModel, StaticFile, Store,
 };
 
 const UI_INDEX: &str = include_str!("../../../web/index.html");
@@ -39,6 +39,7 @@ RUN OPTIONS:
   --base-url URL              OpenAI-compatible base URL (openai backend)
   --api-key-env VAR           Env var that holds the API key (default: OPENAI_API_KEY)
   --seed N                    Seed for repeatable runs (default: 1)
+  --runs N                    Run N seeds (seed..seed+N-1) and print outcome shares (default: 1)
   --rounds N                  Override the scenario round count
   --report FILE               Also write the Markdown report to FILE
   --data DIR                  Data directory (default: ./data or $MANYGLASS_DATA)
@@ -56,6 +57,7 @@ EXAMPLES:
   manyglass run examples/harbor-fees.json --backend provider --provider openrouter \\
     --model qwen/qwen3-8b --seed 1
   manyglass serve --port 8787
+  manyglass run examples/harbor-fees.json --backend provider --provider openrouter \\\n    --model qwen/qwen3-8b --seed 1 --runs 5 --report summary.md
   manyglass list
   manyglass show <run-id>
   manyglass stats
@@ -69,6 +71,7 @@ const VALUE_FLAGS: &[&str] = &[
     "--api-key-env",
     "--filter",
     "--seed",
+    "--runs",
     "--rounds",
     "--report",
     "--data",
@@ -238,6 +241,22 @@ fn cmd_run(args: &[String]) -> manyglass_core::Result<()> {
         );
     }
 
+    let run_count = parse_u64(args, "--runs")?.unwrap_or(1);
+    if run_count == 0 || run_count > 1000 {
+        return Err(Error::Invalid("--runs must be from 1 to 1000".into()));
+    }
+    if run_count > 1 {
+        return cmd_run_many(
+            args,
+            &scenario,
+            seed,
+            rounds,
+            run_count,
+            &data,
+            backend.as_ref(),
+        );
+    }
+
     let result = simulate(&scenario, seed, rounds, backend.as_ref())?;
 
     let mut store = Store::open(&data)?;
@@ -270,6 +289,70 @@ fn cmd_run(args: &[String]) -> manyglass_core::Result<()> {
     }
 
     print!("{report}");
+    Ok(())
+}
+
+fn write_text_file(path: &Path, text: &str) -> manyglass_core::Result<()> {
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent)?;
+        }
+    }
+    std::fs::write(path, text)?;
+    Ok(())
+}
+
+fn cmd_run_many(
+    args: &[String],
+    scenario: &Scenario,
+    seed: u64,
+    rounds: Option<u32>,
+    run_count: u64,
+    data: &Path,
+    backend: &dyn Model,
+) -> manyglass_core::Result<()> {
+    let mut store = Store::open(data)?;
+    let mut results = Vec::with_capacity(run_count as usize);
+    for offset in 0..run_count {
+        let run_seed = seed + offset;
+        eprintln!("Running seed {run_seed} ({}/{run_count})...", offset + 1);
+        let result = simulate(scenario, run_seed, rounds, backend)?;
+        store.save_run(scenario, &result)?;
+        results.push(result);
+    }
+    let summary = summarize(&results)?;
+    println!("Saved {run_count} runs to {}", store.path().display());
+    println!(
+        "Model: {}  Rounds: {}  Seeds: {}..{}\n",
+        summary.model,
+        summary.rounds,
+        seed,
+        seed + run_count - 1
+    );
+    println!("Outcome distribution:");
+    for share in &summary.outcomes {
+        println!(
+            "  {:>5.1}%  ({}/{})  {}",
+            share.share * 100.0,
+            share.count,
+            summary.runs,
+            share.option
+        );
+    }
+    println!(
+        "\nMean view: {:.1} +/- {:.1} (range {:.1} to {:.1})",
+        summary.mean_stance_mean,
+        summary.mean_stance_sd,
+        summary.mean_stance_min,
+        summary.mean_stance_max
+    );
+    let report = render_multi_markdown(&summary);
+    if let Some(out) = flag(args, "--report") {
+        let path = PathBuf::from(out);
+        write_text_file(&path, &report)?;
+        println!("\nSummary written: {}", path.display());
+    }
+    println!("\n{report}");
     Ok(())
 }
 

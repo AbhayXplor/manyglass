@@ -1,0 +1,103 @@
+# M2 real-model run: baseline vs improved engine
+
+Date: 2026-12-23. Machine: Windows 11 laptop, RTX 4060 Laptop (web test not used here). Runtime: `llama.cpp` build `b13665` CPU x64, `llama-server` on `127.0.0.1:8765`. Model: **Qwen2.5-0.5B-Instruct Q4_K_M** (491 MB GGUF, 0.5B parameters). Mean time: about **1.9 s per crowd call** with a short prompt.
+
+Scenario: [`examples/manyglass-review.json`](../../examples/manyglass-review.json). It feeds the Manyglass project itself into the crowd: an open-source Rust crowd-sandbox with a browser WebGPU worker, BYOK providers, and a planned scoring page. 12 personas in 5 groups (developers, skeptics, researchers, early users), 8 rounds, starting mean view **51.0/100** (bucket "Maybe"). Outcome buckets: 0–33 "No", 33–67 "Maybe", 67–100 "Yes".
+
+Both runs used the same command shape:
+
+```bash
+MG_LOCAL_KEY=local manyglass run examples/manyglass-review.json \
+  --backend openai --base-url http://127.0.0.1:8765/v1 --model qwen2.5-0.5b \
+  --api-key-env MG_LOCAL_KEY --seed 1 --data <dir> --report out.md
+```
+
+Readouts with `python scripts/analyze_run.py <exported-run.json>`.
+
+## Baseline engine (before PR #16)
+
+Seed 1 only:
+
+| Measure | Value |
+|---|---|
+| Turns | 79 |
+| Ignored turns | **65 (82.3%)** |
+| Why ignored | 56 `missing target`, 5 `bad json`, 1 `no json`, 1 `max 12 words`, 1 `max 2 words` |
+| Engaged actions | 8 posts, 6 likes, 0 replies, 0 reposts |
+| Engaged turns with a nonzero delta | 7 of 14; sum +85.0, max +15.0 |
+| Agents that never moved | **6 of 12** |
+| Mean view timeline | 51.0 → 51.8 → 51.8 → 51.8 → 53.1 → 55.2 → 56.8 → 58.1 → 58.1 |
+| Outcome | Maybe (58.1) |
+
+What went wrong:
+
+1. **The engine dropped most turns.** The 0.5B model often said `like` or `reply` with `"target": null`, or ran out of tokens in the middle of `text` (field came before `action`/`delta`). The engine treated all of these as `ignore`, so the crowd barely moved.
+2. **No social influence.** A like did not move the liker toward the author at all. Stance moved only by the model's own `delta`.
+3. **Dead agents.** Half the personas never changed view in 8 rounds.
+4. **Text quality was low.** Posts repeated the prompt words ("Manyglass's Brier scores and real events will be reviewed for public use"). This is a model limit, not an engine bug.
+
+## Improved engine (after PR #16, before M3 UI work)
+
+Changes: prompt field order (key fields first), recovery of cut-off JSON, target-less like/reply/repost reacts to the newest feed item, bounded-confidence social pull (0.25 × action weight × author influence × exp(-diff²/1800)), feed ranking with an outside-follow slot, reach decay 0.8 per round.
+
+| Measure | Seed 1 | Seed 2 | Seed 3 |
+|---|---|---|---|
+| Turns | 79 | 80 | 81 |
+| Ignored turns | 18 (22.8%) | 19 (23.8%) | 12 (14.8%) |
+| Main ignore reasons | 9 `max 12 words`, 6 `missing target` | model chose `ignore`, 3 `max 12 words` | 7 `missing target`, 3 `max 12 words` |
+| Engaged actions | 16 post, 32 like, 10 repost, 3 reply | 11 post, 34 like, 15 repost, 1 reply | 12 post, 36 like, 20 repost, 1 reply |
+| Deltas on engaged turns | 51 of 61 nonzero; sum -28.2; range -17.8..+15.2 | 57 of 61 nonzero; sum +84.3; range -18.7..+15.0 | 61 of 69 nonzero; sum +182.0; range -16.6..+18.1 |
+| Mean view timeline | 51.0 → 54.0 → 48.6 | 51.0 → 52.6 → 57.7 | 51.0 → 48.7 → 66.2 |
+| Agents that never moved | 0 of 12 | 0 of 12 | 0 of 12 |
+| Final mean view | 48.6 | 57.7 | 66.2 (just under the "Yes" line at 66.7) |
+| Outcome | Maybe | Maybe | Maybe |
+
+Agent movement is now two-sided. Examples:
+
+- Seed 1: Maya (developer, 62) fell to 29.6 (-32.4), Raj (developer, 55) rose to 94.0 (+39.0), Sam (researcher, 45) fell to 19.9.
+- Seed 2: Leo (developer, 70) rose to 88.3, Tom (skeptic, 35) fell to 24.6.
+- Seed 3: Ana (skeptic, 40) rose to 88.3 (+48.3), Tom rose to 79.8 (+44.8), Maya fell to 50.4.
+
+## Is it accurate, or is it random?
+
+What the evidence supports:
+
+- **Not dead, not uniform.** Engagement rose from 14 to 58–69 turns per run. Every agent now moves. Deltas have both signs. Actions are spread over post, like, repost, and (a few) reply.
+- **Seed matters.** The same scenario and model gave final means 48.6, 57.7, and 66.2 across three seeds. That is a 17.6-point spread. One run is clearly one sample; a single-run bucket is fragile (seed 3 landed 0.5 points below the next outcome bucket).
+- **Outcome stayed "Maybe" in all three seeds.** The crowd did not flip to "No" or "Yes". That is a reasonable, stable read for an early project, but three runs cannot prove calibration.
+
+What the evidence does **not** support yet:
+
+- **No accuracy claim.** There is no ground truth here; the question is about the future. Accuracy needs real dated events with known outcomes (M4) and baselines: a single big model asked the same question, and the base rate.
+- **0.5B text is poor.** Posts are short and repetitive ("Manyglass receives community feedback for public use"). The crowd's *direction* is usable; its *quotes* are not worth reading yet. A 1B–3B model (browser WebGPU or local GGUF) should improve text and JSON adherence.
+- **Herding is possible.** Seed 3 rose +15.2 points in 8 rounds; agents moved up to +48 points. The model's `delta` range (-15..+15) is wide for one like or post. A damped model delta and self-consistency (for example 2–3 samples, majority action, median delta) are the next tuning candidates.
+- **Browser WebGPU worker not exercised live in this test.** The server + worker queue path was tested with a simulated worker in `cargo test`; the CLI path above uses a real model. The WebGPU browser run needs a real browser check.
+
+## Next steps (in order)
+
+1. **Web UI for many runs**: a `--runs`-style option in the UI and multi-run shares on screen (uses `summarize()` which is already in core).
+2. **Damp model deltas and add self-consistency** for small models; measure JSON parse rate and seed spread before/after.
+3. **Compare models**: Qwen2.5-0.5B vs Llama-3.2-1B vs Qwen2.5-1.5B or Qwen3-0.6B (with thinking off) on the same 5 seeds.
+4. **M4 scoring page**: 15–30 dated events with known outcomes; score crowd shares vs single big agent vs base rate with Brier score and calibration error. Only then can we say "accurate" or "not".
+
+## Reproduce
+
+```bash
+# 1. Build Manyglass
+cargo build --release
+
+# 2. Start a local OpenAI-compatible server with a small GGUF model (example: llama.cpp)
+llama-server -m qwen2.5-0.5b-instruct-q4_k_m.gguf --host 127.0.0.1 --port 8765 -c 2048
+
+# 3. Run the review scenario over three seeds
+for s in 1 2 3; do
+  MG_LOCAL_KEY=local ./target/release/manyglass run examples/manyglass-review.json \
+    --backend openai --base-url http://127.0.0.1:8765/v1 --model qwen2.5-0.5b \
+    --api-key-env MG_LOCAL_KEY --seed $s --data data/eval --report eval-s$s.md
+done
+
+# 4. Export and read one run
+./target/release/manyglass list --data data/eval
+./target/release/manyglass export <run-id> --out run.json --data data/eval
+python scripts/analyze_run.py run.json
+```

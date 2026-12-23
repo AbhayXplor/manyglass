@@ -21,9 +21,12 @@ Milestones are intentionally small. Each one ends with working software, tests, 
 - [x] BYOK provider registry with presets and model listing
 - [x] OpenAI-compatible, Anthropic, and Google backends (CLI)
 - [x] Browser WebGPU worker (WebLLM) + local web UI
-- [ ] Real end-to-end run with a small model, no mock data
-- [ ] Live run view: rounds, feed, agent cards
-- [ ] Stronger crowd dynamics (bounded confidence, exposure weighting) after research review
+- [x] Real end-to-end run with a small model, no mock data (Qwen2.5-0.5B via llama.cpp, CLI path)
+- [x] Live run view: rounds and progress
+- [x] Stronger crowd dynamics (bounded confidence, feed ranking, lenient parsing) after research review
+- [ ] Live check of the browser WebGPU worker in a real browser
+- [ ] Run view: feed posts and agent cards
+- [ ] Damp model deltas and self-consistency for small models
 
 ## M3 — Many runs and readout
 - [x] Run the same scenario N times with different seeds

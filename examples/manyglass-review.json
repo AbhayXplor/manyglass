@@ -1,0 +1,25 @@
+{
+  "title": "Will Manyglass become a useful public tool?",
+  "seed_text": "Manyglass is a new open-source project: a small Rust binary that runs a sandbox of AI persona agents on a shared social feed to see how a crowd reacts to a question. Small 0.5-1B models run in the browser over WebGPU for many rounds; a bigger local or cloud model can handle key agents and the report. It stores runs in one SQLite file, works with bring-your-own-key cloud providers, and plans a scoring page that checks its crowd forecasts against real past events. It is on GitHub, has a small engine with tests and a local web UI, but no public users yet. The author asks: will this become a useful public tool, or stay a small demo?",
+  "question": "Will Manyglass become a useful public tool?",
+  "options": [
+    "No. It stays a demo and few people use it.",
+    "Maybe. A small group uses it, but it does not grow.",
+    "Yes. It becomes a useful public tool with real users."
+  ],
+  "rounds": 8,
+  "agents": [
+    { "name": "Maya", "group": "developers", "bio": "Rust developer who likes small tools. She hates heavy Docker installs and reads READMEs closely.", "stance": 62, "influence": 55, "activity": 0.9, "follows": [1, 4] },
+    { "name": "Tom", "group": "skeptics", "bio": "ML engineer who is tired of AI agents that just make up quotes. She trusts numbers and checks code.", "stance": 35, "influence": 70, "activity": 0.9, "follows": [3, 5] },
+    { "name": "Priya", "group": "researchers", "bio": "Social science researcher who studies opinion dynamics and cares about calibration and baselines.", "stance": 50, "influence": 60, "activity": 0.8, "follows": [1, 5] },
+    { "name": "Leo", "group": "developers", "bio": "Hobbyist who runs local models on a laptop GPU. He shares new repos with friends.", "stance": 70, "influence": 40, "activity": 0.95, "follows": [0, 6] },
+    { "name": "Ana", "group": "skeptics", "bio": "Product manager who asks who this is for and whether it beats asking one big model directly.", "stance": 40, "influence": 65, "activity": 0.85, "follows": [1, 2] },
+    { "name": "Sam", "group": "researchers", "bio": "PhD student in forecasting. Wants Brier scores and real dated events before believing any tool.", "stance": 45, "influence": 55, "activity": 0.8, "follows": [2, 4] },
+    { "name": "Nora", "group": "early users", "bio": "Writer and teacher who would use a crowd sandbox to test messages with simulated readers.", "stance": 65, "influence": 35, "activity": 0.8, "follows": [0, 3] },
+    { "name": "Ken", "group": "early users", "bio": "Startup founder who wants a cheap way to see how customers might react before a launch.", "stance": 58, "influence": 45, "activity": 0.75, "follows": [4, 6] },
+    { "name": "Ivy", "group": "skeptics", "bio": "Open-source maintainer who worries about install size, licenses, and projects that stop after a demo.", "stance": 42, "influence": 60, "activity": 0.85, "follows": [1, 3] },
+    { "name": "Raj", "group": "developers", "bio": "Reviewer who tests local LLM apps. He posts screenshots and concrete bugs.", "stance": 55, "influence": 50, "activity": 0.9, "follows": [0, 5] },
+    { "name": "Ruth", "group": "early users", "bio": "Market researcher who runs surveys by hand and is open to new tools if they are honest about error.", "stance": 52, "influence": 45, "activity": 0.7, "follows": [2, 6] },
+    { "name": "Omar", "group": "researchers", "bio": "Teacher who thinks small models hallucinate and wants to see how the project measures that.", "stance": 38, "influence": 50, "activity": 0.8, "follows": [1, 5] }
+  ]
+}

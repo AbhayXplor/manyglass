@@ -26,6 +26,8 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 - `CloudModel` backend for all three API styles.
 - Local key store (`data/keys.json`, user-only permissions): save, load, mask, remove.
 - CLI: `providers`, `connect`, `models`, `disconnect`, and `run --backend provider`.
+- Engine progress events (`simulate_with_progress`) and `Store::save_run_as` for server-driven runs.
+- `BrowserPool` model backend: queue inference jobs for browser WebGPU workers with clean timeouts.
 
 <!--
 Add entries under Unreleased as you work:

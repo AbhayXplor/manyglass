@@ -6,8 +6,8 @@ use crate::prompt::{build_prompt, parse_action, select_feed};
 use crate::rng::Rng;
 use crate::scenario::Scenario;
 use crate::types::{
-    ActionKind, ActionRecord, Agent, AgentFinal, GroupStat, Post, PostKind, RoundSnapshot,
-    RunResult,
+    ActionKind, ActionRecord, Agent, AgentFinal, GroupStat, Post, PostKind, ProgressEvent,
+    RoundSnapshot, RunResult,
 };
 
 fn mean_stance(agents: &[Agent]) -> f32 {
@@ -79,6 +79,18 @@ pub fn simulate(
     seed: u64,
     rounds_override: Option<u32>,
     model: &dyn Model,
+) -> Result<RunResult> {
+    let mut noop = |_event: ProgressEvent| {};
+    simulate_with_progress(scenario, seed, rounds_override, model, &mut noop)
+}
+
+/// Run one simulation and report progress after every round.
+pub fn simulate_with_progress(
+    scenario: &Scenario,
+    seed: u64,
+    rounds_override: Option<u32>,
+    model: &dyn Model,
+    on_progress: &mut dyn FnMut(ProgressEvent),
 ) -> Result<RunResult> {
     scenario.validate()?;
     let rounds = scenario.effective_rounds(rounds_override);
@@ -261,6 +273,13 @@ pub fn simulate(
         }
 
         timeline.push(snapshot(round, &agents, posts.len(), round_actions));
+        on_progress(ProgressEvent {
+            round,
+            total_rounds: rounds,
+            actions: round_actions,
+            posts: posts.len(),
+            mean_stance: agents.iter().map(|a| a.stance).sum::<f32>() / agents.len() as f32,
+        });
     }
 
     let final_mean = mean_stance(&agents);

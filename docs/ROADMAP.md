@@ -20,9 +20,10 @@ Milestones are intentionally small. Each one ends with working software, tests, 
 ## M2 — Real models
 - [x] BYOK provider registry with presets and model listing
 - [x] OpenAI-compatible, Anthropic, and Google backends (CLI)
-- [ ] Browser WebGPU worker (WebLLM) + local web UI
+- [x] Browser WebGPU worker (WebLLM) + local web UI
 - [ ] Real end-to-end run with a small model, no mock data
 - [ ] Live run view: rounds, feed, agent cards
+- [ ] Stronger crowd dynamics (bounded confidence, exposure weighting) after research review
 
 ## M3 — Many runs and readout
 - [ ] Run the same scenario N times with different seeds

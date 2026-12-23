@@ -29,6 +29,9 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 - Engine progress events (`simulate_with_progress`) and `Store::save_run_as` for server-driven runs.
 - `BrowserPool` model backend: queue inference jobs for browser WebGPU workers with clean timeouts.
 - Local HTTP API (`server` module): start browser/provider runs, live round progress, stored run reports, delete, browser worker queue, and BYOK key/model endpoints. Binds to localhost only and guards mutations with the `X-Manyglass` header.
+- Web UI embedded in the binary (`web/`): browser WebGPU worker (WebLLM 0.2.89, small models 360M-1.7B), scenario editor with example, browser/provider backends, live round progress, rendered reports, BYOK providers panel, saved runs list.
+- CLI: `serve [--port 8787] [--data DIR]` opens the local web UI.
+- Dependabot: removed the `npm` entry because `web/` has no Node build step.
 
 <!--
 Add entries under Unreleased as you work:

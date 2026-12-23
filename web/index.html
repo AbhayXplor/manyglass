@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manyglass</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Manyglass</h1>
+      <span class="tag">a small lens on how crowds react</span>
+    </div>
+    <nav>
+      <button class="tab active" data-tab="run">Run</button>
+      <button class="tab" data-tab="providers">Providers (BYOK)</button>
+      <button class="tab" data-tab="runs">Saved runs</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="tab-run" class="tab-panel active">
+      <div class="card">
+        <h2>1. Browser worker <span class="muted">WebGPU, local, free</span></h2>
+        <p id="gpu-status" class="muted">Checking for WebGPU...</p>
+        <div class="row">
+          <label>Small model
+            <select id="model-select">
+              <option value="Llama-3.2-1B-Instruct-q4f16_1-MLC">Llama 3.2 1B (about 880 MB)</option>
+              <option value="Qwen3-0.6B-q4f16_1-MLC">Qwen3 0.6B (about 1.4 GB)</option>
+              <option value="Qwen2.5-0.5B-Instruct-q4f16_1-MLC">Qwen2.5 0.5B (about 1 GB)</option>
+              <option value="SmolLM2-360M-Instruct-q4f16_1-MLC">SmolLM2 360M (smallest)</option>
+              <option value="Qwen3-1.7B-q4f16_1-MLC">Qwen3 1.7B (more VRAM)</option>
+              <option value="Phi-3.5-mini-instruct-q4f16_1-MLC">Phi 3.5 mini (stronger, more VRAM)</option>
+            </select>
+          </label>
+          <button id="worker-toggle" class="primary" disabled>Start browser worker</button>
+        </div>
+        <div id="worker-progress" class="progress hidden"><div id="worker-bar"></div></div>
+        <p id="worker-status" class="muted">The worker loads the model once, then answers crowd prompts while a run is active. The first load downloads the model and the browser caches it.</p>
+      </div>
+
+      <div class="card">
+        <h2>2. Scenario</h2>
+        <p class="muted">Edit the JSON or load the example. Agents are small personas with a starting view from 0 to 100. The question is what the crowd reacts to.</p>
+        <div class="row">
+          <button id="load-example">Load example scenario</button>
+        </div>
+        <textarea id="scenario-json" spellcheck="false" rows="16"></textarea>
+        <div class="row">
+          <label>Seed <input id="seed" type="number" value="1" min="0"></label>
+          <label>Rounds (optional) <input id="rounds" type="number" placeholder="from scenario" min="1"></label>
+          <label>Backend
+            <select id="backend">
+              <option value="browser">Browser worker (local, free)</option>
+              <option value="provider">Cloud provider (BYOK)</option>
+            </select>
+          </label>
+        </div>
+        <div class="row hidden" id="provider-row">
+          <label>Provider <select id="run-provider"></select></label>
+          <label>Model <input id="run-model" list="run-model-list" placeholder="Pick or type a model"></label>
+          <datalist id="run-model-list"></datalist>
+        </div>
+        <div class="row">
+          <button id="start-run" class="primary">Start run</button>
+          <span id="run-hint" class="muted"></span>
+        </div>
+      </div>
+
+      <div class="card hidden" id="live-card">
+        <h2 id="live-title">3. Live run</h2>
+        <div class="progress"><div id="live-bar"></div></div>
+        <p id="live-stats"></p>
+        <pre id="live-log" class="log"></pre>
+      </div>
+
+      <div class="card hidden" id="report-card">
+        <h2>Report</h2>
+        <div id="report" class="report"></div>
+      </div>
+    </section>
+
+    <section id="tab-providers" class="tab-panel">
+      <div class="card">
+        <h2>Bring your own key</h2>
+        <p class="muted">Pick a provider, paste only the key, and choose a model. Keys are stored in <code>data/keys.json</code> on this machine. They are never shown in full again.</p>
+        <div id="providers-list"></div>
+      </div>
+    </section>
+
+    <section id="tab-runs" class="tab-panel">
+      <div class="card">
+        <h2>Saved runs</h2>
+        <p class="muted">Every finished run is stored in one SQLite file in the data directory.</p>
+        <div id="runs-list" class="muted">Loading...</div>
+      </div>
+      <div class="card hidden" id="saved-report-card">
+        <h2>Saved report</h2>
+        <div id="saved-report" class="report"></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

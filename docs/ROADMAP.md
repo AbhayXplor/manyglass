@@ -18,8 +18,8 @@ Milestones are intentionally small. Each one ends with working software, tests, 
 - [x] Binary and data size checks in CI
 
 ## M2 — Real models
-- [ ] BYOK provider registry with presets and model listing
-- [ ] Anthropic and OpenAI-compatible backends
+- [x] BYOK provider registry with presets and model listing
+- [x] OpenAI-compatible, Anthropic, and Google backends (CLI)
 - [ ] Browser WebGPU worker (WebLLM) + local web UI
 - [ ] Real end-to-end run with a small model, no mock data
 - [ ] Live run view: rounds, feed, agent cards

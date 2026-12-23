@@ -60,19 +60,30 @@ Design records: [docs/decisions/](docs/decisions/).
 
 Bring your own key, like a coding agent. Pick a provider from a list. Paste only the API key. Manyglass already knows the endpoint and fetches the model list for you.
 
-| Provider | Status |
-|---|---|
-| OpenRouter | planned |
-| OpenAI | planned |
-| Anthropic | planned |
-| Google Gemini | planned |
-| Groq | planned |
-| DeepSeek | planned |
-| Mistral | planned |
-| Together | planned |
-| xAI | planned |
+| Provider | Id | Status |
+|---|---|---|
+| OpenRouter | `openrouter` | CLI ready |
+| OpenAI | `openai` | CLI ready |
+| Anthropic | `anthropic` | CLI ready |
+| Google Gemini | `google` | CLI ready |
+| Groq | `groq` | CLI ready |
+| DeepSeek | `deepseek` | CLI ready |
+| Mistral | `mistral` | CLI ready |
+| Together AI | `together` | CLI ready |
+| xAI | `xai` | CLI ready |
 
-Keys are stored on your device and are never sent anywhere except that provider's API.
+"CLI ready" means the provider works from the command line today. The web UI for the same flow arrives with the browser worker in M2.
+
+```bash
+manyglass providers                                   # list providers and key state
+manyglass connect openrouter --api-key-env OPENROUTER_API_KEY
+manyglass models openrouter --filter qwen            # pick a model
+manyglass run examples/harbor-fees.json --backend provider \
+  --provider openrouter --model qwen/qwen3-8b --seed 1
+manyglass disconnect openrouter
+```
+
+Keys are stored on your device (in `data/keys.json`, readable only by you) and are never sent anywhere except that provider's API. Some providers list models without checking the key, so the first real run is the true key check.
 
 ## Repository layout (target)
 

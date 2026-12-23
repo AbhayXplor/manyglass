@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use manyglass_core::{
-    render_markdown, simulate, Error, Model, OpenAiCompat, Scenario, ScriptedModel, Store,
+    providers, render_markdown, simulate, CloudModel, Error, Model, OpenAiCompat, Scenario,
+    ScriptedModel, Store,
 };
 
 const USAGE: &str = "\
@@ -18,11 +19,18 @@ USAGE:
   manyglass export <run-id> --out <file> [--data DIR]
   manyglass delete <run-id> [--data DIR]
   manyglass stats [--data DIR]
+  manyglass providers [--data DIR]
+  manyglass connect <provider> --api-key-env VAR [--data DIR]
+  manyglass models <provider> [--filter TEXT] [--data DIR]
+  manyglass disconnect <provider> [--data DIR]
 
 RUN OPTIONS:
-  --backend scripted|openai   Model backend. scripted is a TEST backend, not a real model.
+  --backend scripted|openai|provider
+                              Model backend. scripted is a TEST backend, not a real model.
+                              provider uses a saved BYOK key for --provider.
+  --provider ID               Provider id (openrouter, openai, anthropic, google, groq, ...)
+  --model NAME                Model name (openai and provider backends)
   --base-url URL              OpenAI-compatible base URL (openai backend)
-  --model NAME                Model name (openai backend)
   --api-key-env VAR           Env var that holds the API key (default: OPENAI_API_KEY)
   --seed N                    Seed for repeatable runs (default: 1)
   --rounds N                  Override the scenario round count
@@ -31,6 +39,11 @@ RUN OPTIONS:
 
 EXAMPLES:
   manyglass run examples/harbor-fees.json --backend scripted --seed 1
+  manyglass providers
+  manyglass connect openrouter --api-key-env OPENROUTER_API_KEY
+  manyglass models openrouter --filter qwen
+  manyglass run examples/harbor-fees.json --backend provider --provider openrouter \\
+    --model qwen/qwen3-8b --seed 1
   manyglass list
   manyglass show <run-id>
   manyglass stats
@@ -38,9 +51,11 @@ EXAMPLES:
 
 const VALUE_FLAGS: &[&str] = &[
     "--backend",
+    "--provider",
     "--base-url",
     "--model",
     "--api-key-env",
+    "--filter",
     "--seed",
     "--rounds",
     "--report",
@@ -71,6 +86,10 @@ fn run() -> manyglass_core::Result<()> {
         "export" => cmd_export(&args[1..]),
         "delete" => cmd_delete(&args[1..]),
         "stats" => cmd_stats(&args[1..]),
+        "providers" => cmd_providers(&args[1..]),
+        "connect" => cmd_connect(&args[1..]),
+        "models" => cmd_models(&args[1..]),
+        "disconnect" => cmd_disconnect(&args[1..]),
         "help" | "--help" | "-h" => {
             print!("{USAGE}");
             Ok(())
@@ -124,10 +143,30 @@ fn human_bytes(bytes: u64) -> String {
     }
 }
 
-fn make_backend(args: &[String]) -> manyglass_core::Result<Box<dyn Model>> {
+fn make_backend(args: &[String], data: &Path) -> manyglass_core::Result<Box<dyn Model>> {
     let backend = flag(args, "--backend").unwrap_or_default();
     match backend.as_str() {
         "scripted" => Ok(Box::new(ScriptedModel)),
+        "provider" => {
+            let provider_id = flag(args, "--provider").ok_or_else(|| {
+                Error::Invalid("--provider is required for --backend provider".into())
+            })?;
+            let preset = providers::preset(&provider_id).ok_or_else(|| {
+                Error::Invalid(format!(
+                    "unknown provider: {provider_id}. Run `manyglass providers` for the list."
+                ))
+            })?;
+            let model = flag(args, "--model").ok_or_else(|| {
+                Error::Invalid("--model is required for --backend provider".into())
+            })?;
+            let key = providers::load_key(data, preset.id)?.ok_or_else(|| {
+                Error::Invalid(format!(
+                    "no key stored for {}. Run `manyglass connect {} --api-key-env VAR` first.",
+                    preset.id, preset.id
+                ))
+            })?;
+            Ok(Box::new(CloudModel::new(preset, key, &model)))
+        }
         "openai" => {
             let base_url = flag(args, "--base-url").ok_or_else(|| {
                 Error::Invalid("--base-url is required for --backend openai".into())
@@ -150,7 +189,7 @@ fn make_backend(args: &[String]) -> manyglass_core::Result<Box<dyn Model>> {
             Ok(Box::new(OpenAiCompat::new(&base_url, key, &model)))
         }
         "" => Err(Error::Invalid(
-            "choose a backend: --backend scripted (test only) or --backend openai --base-url URL --model NAME"
+            "choose a backend: --backend scripted (test only), --backend openai --base-url URL --model NAME, or --backend provider --provider ID --model NAME"
                 .into(),
         )),
         other => Err(Error::Invalid(format!("unknown backend: {other}"))),
@@ -177,7 +216,8 @@ fn cmd_run(args: &[String]) -> manyglass_core::Result<()> {
     let seed = parse_u64(args, "--seed")?.unwrap_or(1);
     let rounds = parse_u64(args, "--rounds")?.map(|r| r.min(u32::MAX as u64) as u32);
 
-    let backend = make_backend(args)?;
+    let data = data_dir(args);
+    let backend = make_backend(args, &data)?;
     if backend.name() == "scripted-test" {
         eprintln!(
             "note: using the scripted test backend. It writes fixed text and is not a real model."
@@ -186,7 +226,7 @@ fn cmd_run(args: &[String]) -> manyglass_core::Result<()> {
 
     let result = simulate(&scenario, seed, rounds, backend.as_ref())?;
 
-    let mut store = Store::open(&data_dir(args))?;
+    let mut store = Store::open(&data)?;
     let run_id = store.save_run(&scenario, &result)?;
     let report = render_markdown(&manyglass_core::StoredRun {
         id: run_id.clone(),
@@ -290,5 +330,126 @@ fn cmd_stats(args: &[String]) -> manyglass_core::Result<()> {
     println!("Database:   {}", store.path().display());
     println!("Runs:       {}", store.run_count()?);
     println!("On disk:    {}", human_bytes(store.size_bytes()?));
+    Ok(())
+}
+
+fn cmd_providers(args: &[String]) -> manyglass_core::Result<()> {
+    let data = data_dir(args);
+    let keys = providers::load_all_keys(&data)?;
+    println!(
+        "{:<12} {:<18} {:<10} {:<22} NAME",
+        "ID", "STYLE", "KEY", "ENV VAR"
+    );
+    for preset in providers::PRESETS {
+        let key_state = match keys.get(preset.id) {
+            Some(key) => providers::mask_key(key),
+            None => "-".to_string(),
+        };
+        println!(
+            "{:<12} {:<18} {:<10} {:<22} {}",
+            preset.id,
+            preset.style.as_str(),
+            key_state,
+            preset.env_var,
+            preset.name
+        );
+    }
+    println!();
+    println!("Connect a provider: manyglass connect <provider> --api-key-env VAR");
+    Ok(())
+}
+
+fn cmd_connect(args: &[String]) -> manyglass_core::Result<()> {
+    let positional = positional(args);
+    let provider_id = positional.first().ok_or_else(|| {
+        Error::Invalid("usage: manyglass connect <provider> --api-key-env VAR".into())
+    })?;
+    let preset = providers::preset(provider_id).ok_or_else(|| {
+        Error::Invalid(format!(
+            "unknown provider: {provider_id}. Run `manyglass providers` for the list."
+        ))
+    })?;
+    let key_env = flag(args, "--api-key-env").unwrap_or_else(|| preset.env_var.to_string());
+    let key = env::var(&key_env).map_err(|_| {
+        Error::Invalid(format!(
+            "environment variable {key_env} is not set. Export it with your API key first."
+        ))
+    })?;
+    let key = key.trim();
+    if key.is_empty() {
+        return Err(Error::Invalid(format!(
+            "environment variable {key_env} is empty"
+        )));
+    }
+
+    println!("Fetching models from {}...", preset.name);
+    let models = providers::list_models(preset, key)?;
+    println!("{} models found.", models.len());
+    providers::save_key(&data_dir(args), preset.id, key)?;
+    println!(
+        "Connected {}. Key saved locally as {}.",
+        preset.id,
+        providers::mask_key(key)
+    );
+    println!("Note: some providers list models without checking the key. The first run is the real key check.");
+    if let Some(first) = models.first() {
+        println!("Example model: {first}");
+    }
+    println!("Pick one with: manyglass models {}", preset.id);
+    Ok(())
+}
+
+fn cmd_models(args: &[String]) -> manyglass_core::Result<()> {
+    let data = data_dir(args);
+    let positional = positional(args);
+    let provider_id = positional.first().ok_or_else(|| {
+        Error::Invalid("usage: manyglass models <provider> [--filter TEXT]".into())
+    })?;
+    let preset = providers::preset(provider_id).ok_or_else(|| {
+        Error::Invalid(format!(
+            "unknown provider: {provider_id}. Run `manyglass providers` for the list."
+        ))
+    })?;
+    let key = providers::load_key(&data, preset.id)?.ok_or_else(|| {
+        Error::Invalid(format!(
+            "no key stored for {}. Run `manyglass connect {} --api-key-env VAR` first.",
+            preset.id, preset.id
+        ))
+    })?;
+    let filter = flag(args, "--filter").map(|f| f.to_lowercase());
+    let models = providers::list_models(preset, &key)?;
+    let shown: Vec<&String> = models
+        .iter()
+        .filter(|m| match &filter {
+            Some(f) => m.to_lowercase().contains(f),
+            None => true,
+        })
+        .collect();
+    if shown.is_empty() {
+        println!("No models matched.");
+        return Ok(());
+    }
+    for model in &shown {
+        println!("{model}");
+    }
+    eprintln!("{} of {} models", shown.len(), models.len());
+    Ok(())
+}
+
+fn cmd_disconnect(args: &[String]) -> manyglass_core::Result<()> {
+    let positional = positional(args);
+    let provider_id = positional
+        .first()
+        .ok_or_else(|| Error::Invalid("usage: manyglass disconnect <provider>".into()))?;
+    let preset = providers::preset(provider_id).ok_or_else(|| {
+        Error::Invalid(format!(
+            "unknown provider: {provider_id}. Run `manyglass providers` for the list."
+        ))
+    })?;
+    if providers::remove_key(&data_dir(args), preset.id)? {
+        println!("Removed stored key for {}.", preset.id);
+    } else {
+        println!("No stored key for {}.", preset.id);
+    }
     Ok(())
 }

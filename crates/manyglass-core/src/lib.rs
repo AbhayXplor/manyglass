@@ -17,8 +17,9 @@ pub mod rng;
 pub mod scenario;
 pub mod store;
 pub mod types;
+pub mod worker_pool;
 
-pub use engine::simulate;
+pub use engine::{simulate, simulate_with_progress};
 pub use error::{Error, Result};
 pub use inference::{CompletionRequest, CompletionResponse, Model, OpenAiCompat, ScriptedModel};
 pub use providers::{CloudModel, ProviderPreset, PRESETS};
@@ -27,6 +28,7 @@ pub use rng::Rng;
 pub use scenario::{AgentSpec, Entity, KnowledgeMap, Relation, Scenario};
 pub use store::Store;
 pub use types::{
-    ActionKind, ActionRecord, Agent, AgentFinal, GroupStat, Post, PostKind, RawAction,
-    RoundSnapshot, RunResult, RunSummary, StoredRun,
+    ActionKind, ActionRecord, Agent, AgentFinal, GroupStat, Post, PostKind, ProgressEvent,
+    RawAction, RoundSnapshot, RunResult, RunSummary, StoredRun,
 };
+pub use worker_pool::{BrowserPool, InferJob};

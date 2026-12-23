@@ -65,7 +65,8 @@ fn now_unix() -> u64 {
         .unwrap_or(0)
 }
 
-fn new_run_id(seed: u64) -> String {
+/// Make a new run id from the current time and a seed.
+pub fn new_run_id(seed: u64) -> String {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos() as u64)
@@ -101,6 +102,13 @@ impl Store {
     /// Save a completed run. Returns the new run id.
     pub fn save_run(&mut self, scenario: &Scenario, result: &RunResult) -> Result<String> {
         let id = new_run_id(result.seed);
+        self.save_run_as(&id, scenario, result)?;
+        Ok(id)
+    }
+
+    /// Save a completed run under a caller-chosen id.
+    pub fn save_run_as(&mut self, id: &str, scenario: &Scenario, result: &RunResult) -> Result<()> {
+        let id = id.to_string();
         let created_at = now_unix();
 
         let scenario_json = serde_json::to_vec(scenario)?;
@@ -196,7 +204,7 @@ impl Store {
         }
 
         tx.commit()?;
-        Ok(id)
+        Ok(())
     }
 
     /// List runs, newest first.

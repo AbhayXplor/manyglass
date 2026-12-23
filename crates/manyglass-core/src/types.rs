@@ -138,6 +138,21 @@ pub struct ActionRecord {
     pub why: String,
 }
 
+/// Progress of a run, emitted after each round.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProgressEvent {
+    /// Round just finished.
+    pub round: u32,
+    /// Total rounds in the run.
+    pub total_rounds: u32,
+    /// Actions taken in this round.
+    pub actions: usize,
+    /// Feed items so far.
+    pub posts: usize,
+    /// Mean view so far.
+    pub mean_stance: f32,
+}
+
 /// Mean view for one group.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GroupStat {

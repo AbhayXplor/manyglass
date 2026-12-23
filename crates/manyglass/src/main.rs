@@ -5,9 +5,14 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use manyglass_core::{
-    providers, render_markdown, simulate, CloudModel, Error, Model, OpenAiCompat, Scenario,
-    ScriptedModel, Store,
+    providers, render_markdown, serve, simulate, AppState, CloudModel, Error, Model, OpenAiCompat,
+    Scenario, ScriptedModel, StaticFile, Store,
 };
+
+const UI_INDEX: &str = include_str!("../../../web/index.html");
+const UI_APP_JS: &str = include_str!("../../../web/app.js");
+const UI_STYLE_CSS: &str = include_str!("../../../web/style.css");
+const EXAMPLE_SCENARIO: &str = include_str!("../../../examples/harbor-fees.json");
 
 const USAGE: &str = "\
 manyglass - a small lens on how crowds react
@@ -23,6 +28,7 @@ USAGE:
   manyglass connect <provider> --api-key-env VAR [--data DIR]
   manyglass models <provider> [--filter TEXT] [--data DIR]
   manyglass disconnect <provider> [--data DIR]
+  manyglass serve [--port 8787] [--data DIR]
 
 RUN OPTIONS:
   --backend scripted|openai|provider
@@ -37,6 +43,11 @@ RUN OPTIONS:
   --report FILE               Also write the Markdown report to FILE
   --data DIR                  Data directory (default: ./data or $MANYGLASS_DATA)
 
+SERVE OPTIONS:
+  --port N                    Local port on 127.0.0.1 (default: 8787)
+                              Opens the web UI. Browser workers use WebGPU (WebLLM) for small models;
+                              cloud providers use saved BYOK keys.
+
 EXAMPLES:
   manyglass run examples/harbor-fees.json --backend scripted --seed 1
   manyglass providers
@@ -44,6 +55,7 @@ EXAMPLES:
   manyglass models openrouter --filter qwen
   manyglass run examples/harbor-fees.json --backend provider --provider openrouter \\
     --model qwen/qwen3-8b --seed 1
+  manyglass serve --port 8787
   manyglass list
   manyglass show <run-id>
   manyglass stats
@@ -61,6 +73,7 @@ const VALUE_FLAGS: &[&str] = &[
     "--report",
     "--data",
     "--out",
+    "--port",
 ];
 
 fn main() -> ExitCode {
@@ -90,6 +103,7 @@ fn run() -> manyglass_core::Result<()> {
         "connect" => cmd_connect(&args[1..]),
         "models" => cmd_models(&args[1..]),
         "disconnect" => cmd_disconnect(&args[1..]),
+        "serve" => cmd_serve(&args[1..]),
         "help" | "--help" | "-h" => {
             print!("{USAGE}");
             Ok(())
@@ -452,4 +466,36 @@ fn cmd_disconnect(args: &[String]) -> manyglass_core::Result<()> {
         println!("No stored key for {}.", preset.id);
     }
     Ok(())
+}
+
+fn cmd_serve(args: &[String]) -> manyglass_core::Result<()> {
+    let port = match flag(args, "--port") {
+        Some(text) => text.parse::<u16>().map_err(|_| {
+            Error::Invalid(format!(
+                "--port must be a number from 1 to 65535, got {text}"
+            ))
+        })?,
+        None => 8787,
+    };
+    let data = data_dir(args);
+    let assets = vec![
+        StaticFile {
+            path: "/",
+            content_type: "text/html; charset=utf-8",
+            body: UI_INDEX,
+        },
+        StaticFile {
+            path: "/app.js",
+            content_type: "text/javascript; charset=utf-8",
+            body: UI_APP_JS,
+        },
+        StaticFile {
+            path: "/style.css",
+            content_type: "text/css; charset=utf-8",
+            body: UI_STYLE_CSS,
+        },
+    ];
+    let state = AppState::new(&data, EXAMPLE_SCENARIO, assets)?;
+    eprintln!("Data directory: {}", data.display());
+    serve(&format!("127.0.0.1:{port}"), state)
 }

@@ -62,17 +62,17 @@ Bring your own key, like a coding agent. Pick a provider from a list. Paste only
 
 | Provider | Id | Status |
 |---|---|---|
-| OpenRouter | `openrouter` | CLI ready |
-| OpenAI | `openai` | CLI ready |
-| Anthropic | `anthropic` | CLI ready |
-| Google Gemini | `google` | CLI ready |
-| Groq | `groq` | CLI ready |
-| DeepSeek | `deepseek` | CLI ready |
-| Mistral | `mistral` | CLI ready |
-| Together AI | `together` | CLI ready |
-| xAI | `xai` | CLI ready |
+| OpenRouter | `openrouter` | CLI + web UI |
+| OpenAI | `openai` | CLI + web UI |
+| Anthropic | `anthropic` | CLI + web UI |
+| Google Gemini | `google` | CLI + web UI |
+| Groq | `groq` | CLI + web UI |
+| DeepSeek | `deepseek` | CLI + web UI |
+| Mistral | `mistral` | CLI + web UI |
+| Together AI | `together` | CLI + web UI |
+| xAI | `xai` | CLI + web UI |
 
-"CLI ready" means the provider works from the command line today. The web UI for the same flow arrives with the browser worker in M2.
+In the web UI, open the **Providers (BYOK)** tab, pick a provider, paste the key, and select from the fetched model list. The CLI commands are:
 
 ```bash
 manyglass providers                                   # list providers and key state
@@ -85,7 +85,22 @@ manyglass disconnect openrouter
 
 Keys are stored on your device (in `data/keys.json`, readable only by you) and are never sent anywhere except that provider's API. Some providers list models without checking the key, so the first real run is the true key check.
 
-## Repository layout (target)
+## Web UI and browser worker
+
+```bash
+manyglass serve --port 8787
+```
+
+Open <http://127.0.0.1:8787>. The binary embeds the UI, so there is no Node build step.
+
+1. **Browser worker**: pick a small model (about 0.4–1.5 GB, downloaded once and cached by the browser) and start the worker. It runs on WebGPU through WebLLM (`@mlc-ai/web-llm@0.2.89`). You need a current Chrome or Edge with hardware acceleration.
+2. **Scenario**: edit the JSON or load the example. Set the seed and, if you want, a round override.
+3. **Start run**: with the browser backend, the server sends each crowd prompt to the worker tab and waits for the JSON reply. With the provider backend, use a key from the Providers tab.
+4. Watch round-by-round progress, then read the rendered report. Saved runs are listed in the Saved runs tab.
+
+The server binds to `127.0.0.1` only. API calls that change state need the `X-Manyglass` header, so other web pages cannot start runs or touch keys.
+
+## Repository layout
 
 ```
 crates/
@@ -106,6 +121,9 @@ cargo build --release
 # Run the example scenario with the scripted test backend (not a real model)
 ./target/release/manyglass run examples/harbor-fees.json --backend scripted --seed 1
 
+# Open the local web UI and browser WebGPU worker
+./target/release/manyglass serve --port 8787
+
 # Inspect local runs
 ./target/release/manyglass list
 ./target/release/manyglass show <run-id>
@@ -122,7 +140,7 @@ export OPENAI_API_KEY=...
 
 Measured on Windows 11 (release build): binary **3.1 MB**; one 8-round, 12-agent run stored in a **72 KB** database file.
 
-Detailed provider presets and the browser WebGPU worker arrive in M2.
+The browser WebGPU worker and BYOK panel are described in [Web UI and browser worker](#web-ui-and-browser-worker).
 
 ## Roadmap
 

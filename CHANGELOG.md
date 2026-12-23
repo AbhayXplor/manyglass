@@ -28,6 +28,7 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 - CLI: `providers`, `connect`, `models`, `disconnect`, and `run --backend provider`.
 - Engine progress events (`simulate_with_progress`) and `Store::save_run_as` for server-driven runs.
 - `BrowserPool` model backend: queue inference jobs for browser WebGPU workers with clean timeouts.
+- Local HTTP API (`server` module): start browser/provider runs, live round progress, stored run reports, delete, browser worker queue, and BYOK key/model endpoints. Binds to localhost only and guards mutations with the `X-Manyglass` header.
 
 <!--
 Add entries under Unreleased as you work:

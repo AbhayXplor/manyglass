@@ -1,0 +1,138 @@
+{
+  "title": "Harbor parking fee rise",
+  "seed_text": "The city council announced that parking in the Harbor district will cost 4 dollars per hour from next month, up from 2 dollars. The council says the extra money will fund a new ferry pier and a cleaner waterfront. Local shop owners say their customers already avoid the area because of traffic and prices. Commuters say there is no other practical way to reach work. An environmental group supports the plan and wants fewer cars in the district. The council will review the plan after two weeks of public feedback.",
+  "question": "How will people react to the new harbor parking fee over the next two weeks?",
+  "options": [
+    "Backlash and reversal",
+    "Mixed and divided",
+    "Broad acceptance"
+  ],
+  "rounds": 8,
+  "map": {
+    "entities": [
+      { "name": "City council", "kind": "organization", "summary": "Announced the fee and will review it after two weeks." },
+      { "name": "Harbor district", "kind": "place", "summary": "Waterfront shopping and ferry area." },
+      { "name": "Local shop owners", "kind": "group", "summary": "Say customers already avoid the area." },
+      { "name": "Commuters", "kind": "group", "summary": "Drive to work in the harbor and see no alternative." },
+      { "name": "Environmental group", "kind": "group", "summary": "Supports the fee to cut car traffic." },
+      { "name": "Parking fee", "kind": "policy", "summary": "Rises from 2 to 4 dollars per hour." }
+    ],
+    "relations": [
+      { "from": "City council", "label": "introduced", "to": "Parking fee" },
+      { "from": "Parking fee", "label": "applies_to", "to": "Harbor district" },
+      { "from": "Local shop owners", "label": "oppose", "to": "Parking fee" },
+      { "from": "Commuters", "label": "oppose", "to": "Parking fee" },
+      { "from": "Environmental group", "label": "supports", "to": "Parking fee" }
+    ]
+  },
+  "agents": [
+    {
+      "name": "Mara",
+      "group": "commuters",
+      "bio": "Hospital nurse who drives to the harbor every morning and parks near the clinic.",
+      "stance": 30,
+      "influence": 55,
+      "activity": 0.85,
+      "follows": [1, 3, 7, 10]
+    },
+    {
+      "name": "Jonas",
+      "group": "shop owners",
+      "bio": "Runs a family bakery two streets from the waterfront. Worries about losing regulars.",
+      "stance": 25,
+      "influence": 60,
+      "activity": 0.9,
+      "follows": [0, 2, 8, 10]
+    },
+    {
+      "name": "Priya",
+      "group": "shop owners",
+      "bio": "Owns a small bookshop and is active in the local business group.",
+      "stance": 35,
+      "influence": 50,
+      "activity": 0.8,
+      "follows": [1, 4, 10]
+    },
+    {
+      "name": "Tom",
+      "group": "commuters",
+      "bio": "Warehouse worker who carpool with two neighbors to the harbor.",
+      "stance": 40,
+      "influence": 40,
+      "activity": 0.8,
+      "follows": [0, 8, 10]
+    },
+    {
+      "name": "Elif",
+      "group": "residents",
+      "bio": "Retired teacher living near the harbor. Dislikes traffic but walks everywhere.",
+      "stance": 45,
+      "influence": 45,
+      "activity": 0.75,
+      "follows": [1, 5, 9, 10]
+    },
+    {
+      "name": "Sam",
+      "group": "environmental group",
+      "bio": "Campaigner for cleaner air and fewer cars in the district.",
+      "stance": 85,
+      "influence": 65,
+      "activity": 0.85,
+      "follows": [7, 10, 2]
+    },
+    {
+      "name": "Lena",
+      "group": "environmental group",
+      "bio": "Volunteer who organizes weekend cleanups at the waterfront.",
+      "stance": 75,
+      "influence": 45,
+      "activity": 0.8,
+      "follows": [5, 7, 10]
+    },
+    {
+      "name": "Diego",
+      "group": "city council",
+      "bio": "Council spokesperson for transport. Says the pier needs the money.",
+      "stance": 80,
+      "influence": 70,
+      "activity": 0.8,
+      "follows": [5, 9, 10]
+    },
+    {
+      "name": "Aisha",
+      "group": "commuters",
+      "bio": "Teacher who drives fifteen minutes to a school near the harbor.",
+      "stance": 30,
+      "influence": 40,
+      "activity": 0.8,
+      "follows": [0, 3, 10]
+    },
+    {
+      "name": "Ben",
+      "group": "residents",
+      "bio": "Freelance designer. Likes the pier idea but wants clear numbers first.",
+      "stance": 55,
+      "influence": 45,
+      "activity": 0.8,
+      "follows": [2, 5, 7]
+    },
+    {
+      "name": "Nora",
+      "group": "local media",
+      "bio": "Reporter for the harbor weekly. Covers transport and local business.",
+      "stance": 50,
+      "influence": 70,
+      "activity": 0.9,
+      "follows": [0, 1, 5, 7, 8]
+    },
+    {
+      "name": "Omar",
+      "group": "commuters",
+      "bio": "Ride-share driver who picks up passengers at the ferry terminal.",
+      "stance": 35,
+      "influence": 35,
+      "activity": 0.75,
+      "follows": [0, 1, 10]
+    }
+  ]
+}

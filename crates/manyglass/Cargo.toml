@@ -1,0 +1,15 @@
+[package]
+name = "manyglass"
+description = "A small, local-first scenario sandbox."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "manyglass"
+path = "src/main.rs"
+
+[dependencies]
+manyglass-core = { path = "../manyglass-core" }

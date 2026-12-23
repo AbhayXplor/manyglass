@@ -1,0 +1,314 @@
+//! The deterministic round loop.
+
+use crate::error::{Error, Result};
+use crate::inference::Model;
+use crate::prompt::{build_prompt, parse_action, select_feed};
+use crate::rng::Rng;
+use crate::scenario::Scenario;
+use crate::types::{
+    ActionKind, ActionRecord, Agent, AgentFinal, GroupStat, Post, PostKind, RoundSnapshot,
+    RunResult,
+};
+
+fn mean_stance(agents: &[Agent]) -> f32 {
+    if agents.is_empty() {
+        return 0.0;
+    }
+    let sum: f32 = agents.iter().map(|a| a.stance).sum();
+    sum / agents.len() as f32
+}
+
+fn group_stats(agents: &[Agent]) -> Vec<GroupStat> {
+    let mut names: Vec<String> = Vec::new();
+    for agent in agents {
+        if !names.contains(&agent.group) {
+            names.push(agent.group.clone());
+        }
+    }
+    names.sort();
+    names
+        .into_iter()
+        .map(|group| {
+            let members: Vec<&Agent> = agents.iter().filter(|a| a.group == group).collect();
+            let mean = members.iter().map(|a| a.stance).sum::<f32>() / members.len() as f32;
+            GroupStat {
+                group,
+                count: members.len(),
+                mean_stance: mean,
+            }
+        })
+        .collect()
+}
+
+/// Outcome bucket for a mean view, on an ordered option list.
+pub fn outcome_index(mean: f32, options: usize) -> Option<usize> {
+    if options == 0 {
+        return None;
+    }
+    let idx = ((mean.clamp(0.0, 100.0) / 100.0) * options as f32).floor() as usize;
+    Some(idx.min(options - 1))
+}
+
+fn snapshot(round: u32, agents: &[Agent], posts: usize, actions: usize) -> RoundSnapshot {
+    RoundSnapshot {
+        round,
+        mean_stance: mean_stance(agents),
+        posts,
+        actions,
+        groups: group_stats(agents),
+    }
+}
+
+fn text_or_fallback(text: &str, why: &str) -> String {
+    let trimmed = text.trim();
+    if !trimmed.is_empty() {
+        trimmed.to_string()
+    } else if !why.trim().is_empty() {
+        why.trim().to_string()
+    } else {
+        "(no text)".to_string()
+    }
+}
+
+/// Run one simulation of a scenario.
+///
+/// The run is deterministic: the same scenario, seed, rounds, and model outputs
+/// always give the same result.
+pub fn simulate(
+    scenario: &Scenario,
+    seed: u64,
+    rounds_override: Option<u32>,
+    model: &dyn Model,
+) -> Result<RunResult> {
+    scenario.validate()?;
+    let rounds = scenario.effective_rounds(rounds_override);
+    if rounds == 0 {
+        return Err(Error::Invalid("rounds must be at least 1".into()));
+    }
+    if rounds > 200 {
+        return Err(Error::Invalid("rounds must be 200 or fewer".into()));
+    }
+
+    let mut rng = Rng::new(seed);
+
+    let mut agents: Vec<Agent> = scenario
+        .agents
+        .iter()
+        .enumerate()
+        .map(|(i, s)| Agent {
+            id: i,
+            name: s.name.trim().to_string(),
+            group: if s.group.trim().is_empty() {
+                "general".to_string()
+            } else {
+                s.group.trim().to_string()
+            },
+            bio: s.bio.trim().to_string(),
+            stance: s.stance,
+            initial_stance: s.stance,
+            influence: s.influence,
+            activity: s.activity,
+            follows: s.follows.clone(),
+        })
+        .collect();
+
+    let mut posts: Vec<Post> = Vec::new();
+    let mut actions: Vec<ActionRecord> = Vec::new();
+    let mut reach: Vec<f32> = vec![0.0; agents.len()];
+    let mut next_post_id: u64 = 1;
+    let mut timeline = vec![snapshot(0, &agents, 0, 0)];
+
+    for round in 1..=rounds {
+        let mut order: Vec<usize> = (0..agents.len()).collect();
+        rng.shuffle(&mut order);
+
+        let mut round_actions = 0usize;
+        for agent_idx in order {
+            if rng.next_f64() >= agents[agent_idx].activity as f64 {
+                continue;
+            }
+
+            let feed_indices = select_feed(&posts, agent_idx, &agents[agent_idx].follows);
+            let feed: Vec<&Post> = feed_indices.iter().map(|&i| &posts[i]).collect();
+            let request = build_prompt(scenario, &agents, agent_idx, &feed, round, rounds);
+            let response = model.complete(&request)?;
+            let raw = parse_action(&response.text);
+
+            let mut record = ActionRecord {
+                seq: actions.len() as u64 + 1,
+                round,
+                agent: agent_idx,
+                kind: "ignore".to_string(),
+                target: raw.target,
+                text: raw.text.trim().to_string(),
+                delta: 0.0,
+                why: raw.why.trim().to_string(),
+            };
+
+            match raw.action {
+                ActionKind::Post => {
+                    let text = text_or_fallback(&raw.text, &raw.why);
+                    posts.push(Post {
+                        id: next_post_id,
+                        round,
+                        agent: agent_idx,
+                        kind: PostKind::Post,
+                        parent: None,
+                        text,
+                        likes: 0,
+                    });
+                    next_post_id += 1;
+                    record.kind = "post".to_string();
+                }
+                ActionKind::Like => {
+                    let target_post = raw
+                        .target
+                        .and_then(|t| posts.iter_mut().find(|p| p.id == t));
+                    match target_post {
+                        Some(post) => {
+                            post.likes += 1;
+                            let author = post.agent;
+                            reach[author] += 1.0;
+                            record.kind = "like".to_string();
+                        }
+                        None => {
+                            record.kind = "ignore".to_string();
+                            record.why = "missing target".to_string();
+                        }
+                    }
+                }
+                ActionKind::Reply => {
+                    let target = raw
+                        .target
+                        .and_then(|t| posts.iter().find(|p| p.id == t).map(|p| (p.id, p.agent)));
+                    match target {
+                        Some((parent_id, author)) => {
+                            reach[author] += 2.0;
+                            let text = text_or_fallback(&raw.text, &raw.why);
+                            posts.push(Post {
+                                id: next_post_id,
+                                round,
+                                agent: agent_idx,
+                                kind: PostKind::Reply,
+                                parent: Some(parent_id),
+                                text,
+                                likes: 0,
+                            });
+                            next_post_id += 1;
+                            record.kind = "reply".to_string();
+                            record.target = Some(parent_id);
+                        }
+                        None => {
+                            record.kind = "ignore".to_string();
+                            record.why = "missing target".to_string();
+                        }
+                    }
+                }
+                ActionKind::Repost => {
+                    let target = raw.target.and_then(|t| {
+                        posts
+                            .iter()
+                            .find(|p| p.id == t)
+                            .map(|p| (p.id, p.agent, p.text.clone()))
+                    });
+                    match target {
+                        Some((parent_id, author, original)) => {
+                            reach[author] += 2.0;
+                            let text = if raw.text.trim().is_empty() {
+                                format!("RT: {}", crate::prompt::truncate_chars(&original, 100))
+                            } else {
+                                raw.text.trim().to_string()
+                            };
+                            posts.push(Post {
+                                id: next_post_id,
+                                round,
+                                agent: agent_idx,
+                                kind: PostKind::Repost,
+                                parent: Some(parent_id),
+                                text,
+                                likes: 0,
+                            });
+                            next_post_id += 1;
+                            record.kind = "repost".to_string();
+                            record.target = Some(parent_id);
+                        }
+                        None => {
+                            record.kind = "ignore".to_string();
+                            record.why = "missing target".to_string();
+                        }
+                    }
+                }
+                ActionKind::Ignore => {
+                    record.kind = "ignore".to_string();
+                }
+            }
+
+            let applied_delta = if record.kind == "ignore" {
+                0.0
+            } else {
+                raw.delta.clamp(-15.0, 15.0)
+            };
+            agents[agent_idx].stance = (agents[agent_idx].stance + applied_delta).clamp(0.0, 100.0);
+            record.delta = applied_delta;
+
+            actions.push(record);
+            round_actions += 1;
+        }
+
+        for (i, agent) in agents.iter_mut().enumerate() {
+            let base = scenario.agents[i].influence;
+            agent.influence = (base + 4.0 * reach[i].sqrt()).clamp(0.0, 100.0);
+        }
+
+        timeline.push(snapshot(round, &agents, posts.len(), round_actions));
+    }
+
+    let final_mean = mean_stance(&agents);
+    let outcome_idx = outcome_index(final_mean, scenario.options.len());
+    let outcome = outcome_idx.and_then(|i| scenario.options.get(i).cloned());
+    let groups = group_stats(&agents);
+
+    let start_groups = &timeline[0].groups;
+    let mut swing_groups: Vec<(f32, GroupStat)> = groups
+        .iter()
+        .map(|g| {
+            let start = start_groups
+                .iter()
+                .find(|s| s.group == g.group)
+                .map(|s| s.mean_stance)
+                .unwrap_or(g.mean_stance);
+            ((g.mean_stance - start).abs(), g.clone())
+        })
+        .collect();
+    swing_groups.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+    let swing_groups: Vec<GroupStat> = swing_groups.into_iter().map(|(_, g)| g).collect();
+
+    let agents_final: Vec<AgentFinal> = agents
+        .iter()
+        .map(|a| AgentFinal {
+            name: a.name.clone(),
+            group: a.group.clone(),
+            stance_start: a.initial_stance,
+            stance_end: a.stance,
+            influence: a.influence,
+        })
+        .collect();
+
+    Ok(RunResult {
+        title: scenario.title.clone(),
+        question: scenario.question.clone(),
+        seed,
+        rounds,
+        model: model.name().to_string(),
+        final_mean_stance: final_mean,
+        outcome_index: outcome_idx,
+        outcome,
+        options: scenario.options.clone(),
+        timeline,
+        groups,
+        swing_groups,
+        agents: agents_final,
+        posts,
+        actions,
+    })
+}

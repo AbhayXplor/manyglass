@@ -49,6 +49,35 @@ pub fn outcome_index(mean: f32, options: usize) -> Option<usize> {
     Some(idx.min(options - 1))
 }
 
+/// How strongly engagement pulls an agent toward the author's view (0..1).
+pub const SOCIAL_PULL: f32 = 0.25;
+/// Confidence width in view points. Larger values let distant views persuade.
+pub const CONFIDENCE_SIGMA: f32 = 30.0;
+/// Reach keeps this share of its value each round, so influence tracks recent attention.
+pub const REACH_DECAY: f32 = 0.8;
+
+/// Pull toward the author's view from one engagement action.
+///
+/// A like pulls half as much as a reply or repost. Pull scales with the author's
+/// influence and falls off with the squared view difference, so agents are
+/// mostly moved by people whose views are not too far from their own
+/// (bounded confidence). A post (no target author) gives no pull.
+pub fn social_pull(
+    kind: &str,
+    reader_stance: f32,
+    author_stance: f32,
+    author_influence: f32,
+) -> f32 {
+    let weight = match kind {
+        "like" => 0.5,
+        "reply" | "repost" => 1.0,
+        _ => return 0.0,
+    };
+    let diff = author_stance - reader_stance;
+    let confidence = (-(diff * diff) / (2.0 * CONFIDENCE_SIGMA * CONFIDENCE_SIGMA)).exp();
+    SOCIAL_PULL * weight * (author_influence / 100.0).clamp(0.0, 1.0) * confidence * diff
+}
+
 fn snapshot(round: u32, agents: &[Agent], posts: usize, actions: usize) -> RoundSnapshot {
     RoundSnapshot {
         round,
@@ -140,8 +169,12 @@ pub fn simulate_with_progress(
                 continue;
             }
 
-            let feed_indices = select_feed(&posts, agent_idx, &agents[agent_idx].follows);
+            let feed_indices = select_feed(&posts, &agents, agent_idx);
             let feed: Vec<&Post> = feed_indices.iter().map(|&i| &posts[i]).collect();
+            // Small models often choose like/reply/repost but leave target as
+            // null. In that case they react to the newest item in their feed.
+            // An explicit but unknown target id is still treated as a miss.
+            let fallback_target = feed.last().map(|p| p.id);
             let request = build_prompt(scenario, &agents, agent_idx, &feed, round, rounds);
             let response = model.complete(&request)?;
             let raw = parse_action(&response.text);
@@ -156,6 +189,8 @@ pub fn simulate_with_progress(
                 delta: 0.0,
                 why: raw.why.trim().to_string(),
             };
+            // Author of the post this agent engaged with, for the social pull.
+            let mut target_author: Option<usize> = None;
 
             match raw.action {
                 ActionKind::Post => {
@@ -173,15 +208,16 @@ pub fn simulate_with_progress(
                     record.kind = "post".to_string();
                 }
                 ActionKind::Like => {
-                    let target_post = raw
-                        .target
-                        .and_then(|t| posts.iter_mut().find(|p| p.id == t));
+                    let target_id = raw.target.or(fallback_target);
+                    let target_post = target_id.and_then(|t| posts.iter_mut().find(|p| p.id == t));
                     match target_post {
                         Some(post) => {
                             post.likes += 1;
                             let author = post.agent;
                             reach[author] += 1.0;
                             record.kind = "like".to_string();
+                            record.target = Some(post.id);
+                            target_author = Some(author);
                         }
                         None => {
                             record.kind = "ignore".to_string();
@@ -192,6 +228,7 @@ pub fn simulate_with_progress(
                 ActionKind::Reply => {
                     let target = raw
                         .target
+                        .or(fallback_target)
                         .and_then(|t| posts.iter().find(|p| p.id == t).map(|p| (p.id, p.agent)));
                     match target {
                         Some((parent_id, author)) => {
@@ -209,6 +246,7 @@ pub fn simulate_with_progress(
                             next_post_id += 1;
                             record.kind = "reply".to_string();
                             record.target = Some(parent_id);
+                            target_author = Some(author);
                         }
                         None => {
                             record.kind = "ignore".to_string();
@@ -217,7 +255,7 @@ pub fn simulate_with_progress(
                     }
                 }
                 ActionKind::Repost => {
-                    let target = raw.target.and_then(|t| {
+                    let target = raw.target.or(fallback_target).and_then(|t| {
                         posts
                             .iter()
                             .find(|p| p.id == t)
@@ -243,6 +281,7 @@ pub fn simulate_with_progress(
                             next_post_id += 1;
                             record.kind = "repost".to_string();
                             record.target = Some(parent_id);
+                            target_author = Some(author);
                         }
                         None => {
                             record.kind = "ignore".to_string();
@@ -258,7 +297,17 @@ pub fn simulate_with_progress(
             let applied_delta = if record.kind == "ignore" {
                 0.0
             } else {
-                raw.delta.clamp(-15.0, 15.0)
+                let model_delta = raw.delta.clamp(-15.0, 15.0);
+                let pull = match target_author {
+                    Some(author) if author != agent_idx => social_pull(
+                        &record.kind,
+                        agents[agent_idx].stance,
+                        agents[author].stance,
+                        agents[author].influence,
+                    ),
+                    _ => 0.0,
+                };
+                model_delta + pull
             };
             agents[agent_idx].stance = (agents[agent_idx].stance + applied_delta).clamp(0.0, 100.0);
             record.delta = applied_delta;
@@ -269,6 +318,7 @@ pub fn simulate_with_progress(
 
         for (i, agent) in agents.iter_mut().enumerate() {
             let base = scenario.agents[i].influence;
+            reach[i] *= REACH_DECAY;
             agent.influence = (base + 4.0 * reach[i].sqrt()).clamp(0.0, 100.0);
         }
 

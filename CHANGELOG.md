@@ -32,6 +32,7 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 - Web UI embedded in the binary (`web/`): browser WebGPU worker (WebLLM 0.2.89, small models 360M-1.7B), scenario editor with example, browser/provider backends, live round progress, rendered reports, BYOK providers panel, saved runs list.
 - CLI: `serve [--port 8787] [--data DIR]` opens the local web UI.
 - Dependabot: removed the `npm` entry because `web/` has no Node build step.
+- Crowd dynamics: lenient action parsing (recovers cut-off JSON), prompt field order that puts key fields first, bounded-confidence social pull on like/reply/repost, target-less engagement falls back to the newest feed item, feed ranking by follows/likes/similarity/recency with one outside-follow slot, and round-by-round reach decay.
 
 <!--
 Add entries under Unreleased as you work:

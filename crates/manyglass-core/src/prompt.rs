@@ -24,23 +24,65 @@ pub fn truncate_chars(text: &str, max: usize) -> String {
     out
 }
 
+/// Score one feed candidate for a reader. Higher is better.
+fn feed_score(post: &Post, agents: &[Agent], reader: usize, newest_id: u64) -> f32 {
+    let me = &agents[reader];
+    let author = &agents[post.agent];
+    let follow = if me.follows.contains(&post.agent) {
+        2.0
+    } else {
+        0.0
+    };
+    let popularity = 0.6 * (1.0 + post.likes as f32).ln();
+    let similarity = 0.8 * (1.0 - (me.stance - author.stance).abs() / 100.0);
+    let recency = if newest_id > 0 {
+        0.3 * post.id as f32 / newest_id as f32
+    } else {
+        0.0
+    };
+    follow + popularity + similarity + recency
+}
+
 /// Pick up to [`FEED_LIMIT`] feed items for an agent.
 ///
-/// Posts from followed agents come first, then the newest other posts.
-/// Returned indices point into `posts` and are ordered oldest to newest.
-pub fn select_feed(posts: &[Post], agent: usize, follows: &[usize]) -> Vec<usize> {
+/// Candidates come from the newest 24 posts. Each gets a score from follows,
+/// likes, view similarity, and recency. When possible, at least one item from
+/// outside the agent's follow circle is included so feeds do not become closed
+/// bubbles. Returned indices point into `posts` and are ordered oldest to newest.
+pub fn select_feed(posts: &[Post], agents: &[Agent], agent: usize) -> Vec<usize> {
     let start = posts.len().saturating_sub(24);
-    let mut candidates: Vec<(bool, usize)> = posts
+    let newest_id = posts.last().map(|p| p.id).unwrap_or(0);
+    let follows = &agents[agent].follows;
+    let mut candidates: Vec<(f32, usize)> = posts
         .iter()
         .enumerate()
         .skip(start)
         .filter(|(_, p)| p.agent != agent)
-        .map(|(i, p)| (follows.contains(&p.agent), i))
+        .map(|(i, p)| (feed_score(p, agents, agent, newest_id), i))
         .collect();
-    candidates.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)));
-    candidates.truncate(FEED_LIMIT);
-    candidates.sort_by_key(|c| c.1);
-    candidates.into_iter().map(|c| c.1).collect()
+    if candidates.is_empty() {
+        return Vec::new();
+    }
+    candidates.sort_by(|a, b| {
+        b.0.partial_cmp(&a.0)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(b.1.cmp(&a.1))
+    });
+
+    let mut chosen: Vec<usize> = candidates.iter().take(FEED_LIMIT).map(|c| c.1).collect();
+    let has_outside = chosen.iter().any(|&i| !follows.contains(&posts[i].agent));
+    if !has_outside {
+        if let Some((_, idx)) = candidates
+            .iter()
+            .find(|c| !follows.contains(&posts[c.1].agent) && !chosen.contains(&c.1))
+        {
+            if let Some(last) = chosen.last_mut() {
+                *last = *idx;
+            }
+        }
+    }
+    chosen.sort_unstable();
+    chosen
 }
 
 /// Build the model request for one agent in one round.
@@ -85,7 +127,7 @@ pub fn build_prompt(
          FEED:\n{feed_text}\n\n\
          TASK: Choose ONE action: \"ignore\", \"like\", \"repost\", \"reply\" (needs a target id), or \"post\".\n\
          Change your view by -15 to +15 based on what you read.\n\
-         Reply with JSON only: {{\"action\":\"...\",\"target\":null,\"text\":\"max 22 words\",\"delta\":0,\"why\":\"max 12 words\"}}",
+         Reply with JSON only, in this field order: {{\"action\":\"...\",\"target\":null,\"delta\":0,\"why\":\"max 12 words\",\"text\":\"max 15 words\"}}",
         agent.name,
         if agent.group.is_empty() { "general" } else { &agent.group },
         agent.stance
@@ -94,7 +136,7 @@ pub fn build_prompt(
     CompletionRequest {
         system,
         prompt,
-        max_tokens: 120,
+        max_tokens: 128,
         temperature: 0.7,
     }
 }
@@ -107,39 +149,18 @@ fn target_from_value(value: Option<&serde_json::Value>) -> Option<u64> {
     }
 }
 
-/// Parse a model reply into a safe action.
-///
-/// Models sometimes wrap JSON in code fences or add a sentence around it. We
-/// take the first `{` to the last `}`. Anything unusable becomes `ignore`.
-pub fn parse_action(text: &str) -> RawAction {
-    let Some(start) = text.find('{') else {
-        return RawAction::ignore("no json");
-    };
-    let Some(end) = text.rfind('}') else {
-        return RawAction::ignore("no json");
-    };
-    if end <= start {
-        return RawAction::ignore("no json");
-    }
-    let Ok(value) = serde_json::from_str::<serde_json::Value>(&text[start..=end]) else {
-        return RawAction::ignore("bad json");
-    };
-
-    let action = match value
-        .get("action")
-        .and_then(|a| a.as_str())
-        .unwrap_or("")
-        .trim()
-        .to_lowercase()
-        .as_str()
-    {
+fn action_from_name(name: &str) -> ActionKind {
+    match name.trim().to_lowercase().as_str() {
         "post" => ActionKind::Post,
         "like" => ActionKind::Like,
         "reply" => ActionKind::Reply,
         "repost" => ActionKind::Repost,
         _ => ActionKind::Ignore,
-    };
+    }
+}
 
+fn from_value(value: &serde_json::Value) -> RawAction {
+    let action = action_from_name(value.get("action").and_then(|a| a.as_str()).unwrap_or(""));
     let target = target_from_value(value.get("target"));
     let post_text: String = value
         .get("text")
@@ -167,6 +188,98 @@ pub fn parse_action(text: &str) -> RawAction {
         delta,
         why,
     }
+}
+
+/// Text right after `"name":` in a broken or cut-off JSON reply.
+fn field_rest<'a>(source: &'a str, name: &str) -> Option<&'a str> {
+    let needle = format!("\"{name}\"");
+    let at = source.find(&needle)?;
+    let rest = source[at + needle.len()..].trim_start();
+    let rest = rest.strip_prefix(':')?.trim_start();
+    Some(rest)
+}
+
+fn partial_string(source: &str, name: &str) -> Option<String> {
+    let rest = field_rest(source, name)?;
+    let after = rest.strip_prefix('"')?;
+    let end = after.find('"').unwrap_or(after.len());
+    Some(after[..end].to_string())
+}
+
+fn partial_number(source: &str, name: &str) -> Option<f64> {
+    let rest = field_rest(source, name)?;
+    let end = rest
+        .find(|c: char| !(c.is_ascii_digit() || matches!(c, '-' | '+' | '.')))
+        .unwrap_or(rest.len());
+    if end == 0 {
+        return None;
+    }
+    rest[..end].parse::<f64>().ok()
+}
+
+fn partial_target(source: &str) -> Option<u64> {
+    if let Some(text) = partial_string(source, "target") {
+        return text.trim().trim_start_matches('#').parse().ok();
+    }
+    partial_number(source, "target").map(|n| n.max(0.0) as u64)
+}
+
+/// Recover fields when a small model cuts the JSON off or breaks it.
+///
+/// Small models often run out of tokens in the middle of a long `text` value.
+/// The key fields (`action`, `target`, `delta`, `why`) come first, so we can
+/// still read them instead of dropping the whole turn as `ignore`.
+fn from_partial(source: &str) -> RawAction {
+    let action_name = partial_string(source, "action").unwrap_or_default();
+    let action = action_from_name(&action_name);
+    let delta = partial_number(source, "delta")
+        .unwrap_or(0.0)
+        .clamp(-15.0, 15.0) as f32;
+    let why: String = partial_string(source, "why")
+        .unwrap_or_default()
+        .chars()
+        .take(120)
+        .collect();
+    let text: String = partial_string(source, "text")
+        .unwrap_or_default()
+        .chars()
+        .take(280)
+        .collect();
+    RawAction {
+        action,
+        target: partial_target(source),
+        text: text.trim().to_string(),
+        delta,
+        why: why.trim().to_string(),
+    }
+}
+
+/// Parse a model reply into a safe action.
+///
+/// Models sometimes wrap JSON in code fences, add a sentence around it, or cut
+/// it off at the token limit. We take the first `{` to the last `}`, and when
+/// that is not valid JSON we recover the leading fields from the broken text.
+/// Anything unusable becomes `ignore`.
+pub fn parse_action(text: &str) -> RawAction {
+    let Some(start) = text.find('{') else {
+        return RawAction::ignore("no json");
+    };
+    if let Some(end) = text.rfind('}') {
+        if end > start {
+            if let Ok(value) = serde_json::from_str::<serde_json::Value>(&text[start..=end]) {
+                return from_value(&value);
+            }
+        }
+    }
+    let recovered = from_partial(&text[start..]);
+    if recovered.action == ActionKind::Ignore
+        && recovered.why.is_empty()
+        && recovered.text.is_empty()
+        && recovered.delta == 0.0
+    {
+        return RawAction::ignore("bad json");
+    }
+    recovered
 }
 
 #[cfg(test)]
@@ -200,6 +313,134 @@ mod tests {
         assert_eq!(parse_action("{broken").action, ActionKind::Ignore);
         let unknown = parse_action(r#"{"action":"dance"}"#);
         assert_eq!(unknown.action, ActionKind::Ignore);
+    }
+
+    #[test]
+    fn recovers_cut_off_json() {
+        let raw = parse_action(
+            "{\"action\":\"reply\",\"target\":\"#3\",\"delta\":-7,\"why\":\"too costly\",\"text\":\"This plan costs too much for",
+        );
+        assert_eq!(raw.action, ActionKind::Reply);
+        assert_eq!(raw.target, Some(3));
+        assert_eq!(raw.delta, -7.0);
+        assert_eq!(raw.why, "too costly");
+        assert_eq!(raw.text, "This plan costs too much for");
+    }
+
+    #[test]
+    fn recovers_fields_from_broken_json() {
+        let raw =
+            parse_action(r#"{"action" "post", "delta": 99, "why": "good point", "text": "hello"}"#);
+        assert_eq!(
+            raw.action,
+            ActionKind::Ignore,
+            "missing colon is unreadable"
+        );
+        assert_eq!(
+            raw.why, "good point",
+            "later readable fields still come through"
+        );
+        assert_eq!(raw.delta, 15.0, "delta is clamped");
+
+        let raw = parse_action(
+            r#"{"action":"post","target":null,"delta":6,"why":"good point","text":"hello""#,
+        );
+        assert_eq!(raw.action, ActionKind::Post);
+        assert_eq!(raw.delta, 6.0);
+        assert_eq!(raw.why, "good point");
+        assert_eq!(raw.text, "hello");
+        assert_eq!(raw.target, None);
+    }
+
+    #[test]
+    fn broken_json_with_no_fields_is_ignore() {
+        let raw = parse_action("{broken");
+        assert_eq!(raw.action, ActionKind::Ignore);
+        assert_eq!(raw.why, "bad json");
+    }
+
+    fn feed_agent(id: usize, stance: f32, follows: Vec<usize>) -> Agent {
+        Agent {
+            id,
+            name: format!("Agent {id}"),
+            group: "test".into(),
+            bio: String::new(),
+            stance,
+            initial_stance: stance,
+            influence: 50.0,
+            activity: 1.0,
+            follows,
+        }
+    }
+
+    fn feed_post(id: u64, agent: usize, likes: u32) -> Post {
+        Post {
+            id,
+            round: 1,
+            agent,
+            kind: crate::types::PostKind::Post,
+            parent: None,
+            text: format!("post {id}"),
+            likes,
+        }
+    }
+
+    #[test]
+    fn feed_prefers_popular_similar_posts_over_distant_ones() {
+        // Reader (0) follows agent 1, whose view is far away. Agent 3 is close
+        // in view and popular. Agents 2 and 4 are not followed and add little.
+        let agents = vec![
+            feed_agent(0, 70.0, vec![1]),
+            feed_agent(1, 5.0, vec![]),
+            feed_agent(2, 5.0, vec![]),
+            feed_agent(3, 68.0, vec![]),
+            feed_agent(4, 40.0, vec![]),
+        ];
+        let posts = vec![
+            feed_post(1, 1, 0),
+            feed_post(2, 2, 0),
+            feed_post(3, 3, 5),
+            feed_post(4, 4, 0),
+        ];
+        let chosen = select_feed(&posts, &agents, 0);
+        assert_eq!(
+            chosen,
+            vec![0, 2, 3],
+            "followed post, popular similar post, mid post"
+        );
+        assert!(
+            !chosen.contains(&1),
+            "unfollowed distant post with no likes is dropped"
+        );
+    }
+
+    #[test]
+    fn feed_keeps_one_post_from_outside_the_follow_circle() {
+        let agents = vec![
+            feed_agent(0, 70.0, vec![1, 2, 3]),
+            feed_agent(1, 70.0, vec![]),
+            feed_agent(2, 70.0, vec![]),
+            feed_agent(3, 70.0, vec![]),
+            feed_agent(4, 65.0, vec![]),
+        ];
+        let posts = vec![
+            feed_post(1, 1, 0),
+            feed_post(2, 2, 0),
+            feed_post(3, 3, 0),
+            feed_post(4, 4, 10),
+        ];
+        let chosen = select_feed(&posts, &agents, 0);
+        assert_eq!(chosen.len(), FEED_LIMIT);
+        assert!(chosen.contains(&3), "outside post is included: {chosen:?}");
+        assert!(chosen.windows(2).all(|w| w[0] < w[1]), "oldest to newest");
+    }
+
+    #[test]
+    fn feed_skips_own_posts_and_handles_empty() {
+        let agents = vec![feed_agent(0, 50.0, vec![]), feed_agent(1, 50.0, vec![])];
+        assert!(select_feed(&[], &agents, 0).is_empty());
+        let own = vec![feed_post(1, 0, 3)];
+        assert!(select_feed(&own, &agents, 0).is_empty());
     }
 
     #[test]

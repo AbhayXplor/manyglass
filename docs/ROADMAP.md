@@ -7,15 +7,15 @@ Milestones are intentionally small. Each one ends with working software, tests, 
 - [x] README, architecture, roadmap, decisions
 - [x] Contribution, security, and conduct docs
 - [x] GitHub workflow docs, issue and PR templates
-- [ ] CI, Dependabot, labels, milestones
+- [x] CI, Dependabot, labels, milestones
 
 ## M1 — Core engine (Rust)
-- [ ] Workspace: `manyglass-core` + `manyglass` binary
-- [ ] Scenario, graph, agent, and feed data types
-- [ ] Compact SQLite store with export and delete
-- [ ] Deterministic round loop with scripted test backend
-- [ ] CLI: `run`, `show`, `export`, `delete`
-- [ ] Binary and data size checks in CI
+- [x] Workspace: `manyglass-core` + `manyglass` binary
+- [x] Scenario, graph, agent, and feed data types
+- [x] Compact SQLite store with export and delete
+- [x] Deterministic round loop with scripted test backend
+- [x] CLI: `run`, `show`, `list`, `export`, `delete`, `stats`
+- [x] Binary and data size checks in CI
 
 ## M2 — Real models
 - [ ] BYOK provider registry with presets and model listing

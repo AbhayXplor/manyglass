@@ -85,6 +85,34 @@ docs/               architecture, roadmap, decisions, research
 .github/            CI, issue and PR templates, Dependabot
 ```
 
+## Quick start (developers, early engine build)
+
+Requirements: Rust stable (with `rustfmt` and `clippy`).
+
+```bash
+cargo build --release
+
+# Run the example scenario with the scripted test backend (not a real model)
+./target/release/manyglass run examples/harbor-fees.json --backend scripted --seed 1
+
+# Inspect local runs
+./target/release/manyglass list
+./target/release/manyglass show <run-id>
+./target/release/manyglass stats
+```
+
+Use a real OpenAI-compatible model instead of the test backend:
+
+```bash
+export OPENAI_API_KEY=...
+./target/release/manyglass run examples/harbor-fees.json \
+  --backend openai --base-url https://openrouter.ai/api/v1 --model qwen/qwen3-8b --seed 1
+```
+
+Measured on Windows 11 (release build): binary **3.1 MB**; one 8-round, 12-agent run stored in a **72 KB** database file.
+
+Detailed provider presets and the browser WebGPU worker arrive in M2.
+
 ## Roadmap
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for milestones. In short:

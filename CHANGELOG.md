@@ -21,6 +21,11 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 - CLI commands: `run`, `list`, `show`, `export`, `delete`, `stats`.
 - Example scenario in `examples/harbor-fees.json`.
 - CI: rustfmt, clippy, tests, release build, and a 20 MB binary size budget.
+- BYOK provider registry: OpenRouter, OpenAI, Anthropic, Google Gemini, Groq, DeepSeek, Mistral, Together AI, and xAI presets with built-in endpoints and env vars.
+- Model listing for OpenAI-compatible, Anthropic, and Google APIs.
+- `CloudModel` backend for all three API styles.
+- Local key store (`data/keys.json`, user-only permissions): save, load, mask, remove.
+- CLI: `providers`, `connect`, `models`, `disconnect`, and `run --backend provider`.
 
 <!--
 Add entries under Unreleased as you work:

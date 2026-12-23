@@ -1,0 +1,44 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Node / web
+node_modules/
+web/dist/
+web/node_modules/
+*.tsbuildinfo
+
+# Local runtime data (runs, databases, caches)
+/data/
+*.mgdb
+*.mgdb-journal
+*.mgdb-wal
+*.mgdb-shm
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+providers.local.json
+
+# Model weights and caches (never committed)
+models/
+*.gguf
+*.safetensors
+*.onnx
+.cache/
+
+# OS and editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Agent sandbox
+.freebuff/
+
+# Logs and coverage
+*.log
+coverage/

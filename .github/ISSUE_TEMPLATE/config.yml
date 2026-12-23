@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security issue
+    url: https://github.com/AbhayXplor/manyglass/blob/main/SECURITY.md
+    about: Please report security problems privately by email, not as a public issue.
+  - name: Research notes
+    url: https://github.com/AbhayXplor/manyglass/blob/main/docs/research/landscape.md
+    about: Background research on MiroFish, MiroShark, OASIS, and the wider space.

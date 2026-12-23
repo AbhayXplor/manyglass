@@ -1,0 +1,43 @@
+# Roadmap
+
+Milestones are intentionally small. Each one ends with working software, tests, and a merged pull request.
+
+## M0 — Repository foundation
+- [x] Name, identity, license
+- [x] README, architecture, roadmap, decisions
+- [x] Contribution, security, and conduct docs
+- [x] GitHub workflow docs, issue and PR templates
+- [ ] CI, Dependabot, labels, milestones
+
+## M1 — Core engine (Rust)
+- [ ] Workspace: `manyglass-core` + `manyglass` binary
+- [ ] Scenario, graph, agent, and feed data types
+- [ ] Compact SQLite store with export and delete
+- [ ] Deterministic round loop with scripted test backend
+- [ ] CLI: `run`, `show`, `export`, `delete`
+- [ ] Binary and data size checks in CI
+
+## M2 — Real models
+- [ ] BYOK provider registry with presets and model listing
+- [ ] Anthropic and OpenAI-compatible backends
+- [ ] Browser WebGPU worker (WebLLM) + local web UI
+- [ ] Real end-to-end run with a small model, no mock data
+- [ ] Live run view: rounds, feed, agent cards
+
+## M3 — Many runs and readout
+- [ ] Run the same scenario N times with different seeds
+- [ ] Outcome distribution, timelines, swing groups
+- [ ] Report with quotes, probabilities, and confidence note
+- [ ] Counterfactual fork: inject an event, compare timelines
+- [ ] Chat with any agent
+
+## M4 — Scoring page
+- [ ] Import dated events with known outcomes
+- [ ] Score crowd runs vs single big agent vs base rate
+- [ ] Brier score, calibration, cost per run, time per run
+- [ ] Public results page in the UI
+
+## Later (not committed)
+- Desktop shell (Tauri) and tiny Rust helper for weak GPUs
+- Extra languages
+- Domain packs (PR, policy, product launches)

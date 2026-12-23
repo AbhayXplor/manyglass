@@ -16,6 +16,7 @@ thiserror = "2"
 zstd = "0.13"
 rusqlite = { version = "0.32", features = ["bundled"] }
 ureq = { version = "2", features = ["json"] }
+tiny_http = "0.12"
 tempfile = "3"
 
 [profile.release]

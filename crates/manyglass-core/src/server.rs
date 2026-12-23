@@ -1,0 +1,543 @@
+//! Local HTTP server for the web UI and browser workers.
+//!
+//! Everything binds to localhost only. Mutating API calls need the
+//! `X-Manyglass: 1` header so other web pages cannot trigger them.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use tiny_http::{Header, Method, Request, Response, Server};
+
+use crate::engine::simulate_with_progress;
+use crate::error::{Error, Result};
+use crate::inference::Model;
+use crate::providers::{self, CloudModel};
+use crate::report::render_markdown;
+use crate::scenario::Scenario;
+use crate::store::{new_run_id, Store};
+use crate::types::ProgressEvent;
+use crate::worker_pool::BrowserPool;
+
+/// One file served from memory (the UI is embedded in the binary).
+#[derive(Debug, Clone, Copy)]
+pub struct StaticFile {
+    /// URL path, for example `/` or `/app.js`.
+    pub path: &'static str,
+    /// MIME type.
+    pub content_type: &'static str,
+    /// File contents.
+    pub body: &'static str,
+}
+
+/// State of a run that is in progress or just finished.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RunStatus {
+    /// Engine is working on it.
+    Running,
+    /// Result is saved.
+    Done,
+    /// Run failed; see the error field.
+    Error,
+}
+
+/// Live view of one run.
+#[derive(Debug, Clone, Serialize)]
+pub struct JobView {
+    /// Run id.
+    pub id: String,
+    /// Current status.
+    pub status: RunStatus,
+    /// Scenario title.
+    pub title: String,
+    /// Last finished round.
+    pub round: u32,
+    /// Total rounds.
+    pub total_rounds: u32,
+    /// Actions so far.
+    pub actions: usize,
+    /// Feed items so far.
+    pub posts: usize,
+    /// Mean view after the last round.
+    pub mean_stance: f32,
+    /// Error text when status is `error`.
+    pub error: Option<String>,
+}
+
+/// Shared server state.
+pub struct AppState {
+    /// Open run store.
+    pub store: Mutex<Store>,
+    /// Queue shared with browser workers.
+    pub pool: BrowserPool,
+    /// Live and finished jobs of this server session.
+    pub jobs: Mutex<HashMap<String, JobView>>,
+    /// Data directory (keys and database).
+    pub data_dir: PathBuf,
+    /// Example scenario JSON shown in the UI.
+    pub example_scenario: &'static str,
+    /// Files served at the root path.
+    pub assets: Vec<StaticFile>,
+}
+
+impl AppState {
+    /// Open the store and build the shared state.
+    pub fn new(
+        data_dir: impl Into<PathBuf>,
+        example_scenario: &'static str,
+        assets: Vec<StaticFile>,
+    ) -> Result<Arc<Self>> {
+        let data_dir = data_dir.into();
+        let store = Store::open(&data_dir)?;
+        Ok(Arc::new(Self {
+            store: Mutex::new(store),
+            pool: BrowserPool::new("browser-webgpu"),
+            jobs: Mutex::new(HashMap::new()),
+            data_dir,
+            example_scenario,
+            assets,
+        }))
+    }
+}
+
+/// Bind to `addr`, print the URL, and serve until stopped.
+pub fn serve(addr: &str, state: Arc<AppState>) -> Result<()> {
+    let server = Server::http(addr).map_err(|e| Error::Io(std::io::Error::other(e.to_string())))?;
+    let shown = server
+        .server_addr()
+        .to_ip()
+        .map(|a| a.to_string())
+        .unwrap_or_else(|| addr.to_string());
+    eprintln!("Manyglass web UI: http://{shown} (local only, Ctrl+C to stop)");
+    serve_loop(server, state);
+    Ok(())
+}
+
+/// Serve requests on an already bound server. Each request gets a thread.
+pub fn serve_loop(server: Server, state: Arc<AppState>) {
+    for request in server.incoming_requests() {
+        let state = Arc::clone(&state);
+        thread::spawn(move || handle(&state, request));
+    }
+}
+
+fn handle(state: &Arc<AppState>, mut request: Request) {
+    let method = request.method().clone();
+    let url = request.url().to_string();
+    let (path, query) = match url.split_once('?') {
+        Some((p, q)) => (p, q),
+        None => (url.as_str(), ""),
+    };
+
+    // Static files.
+    if method == Method::Get {
+        if let Some(asset) = state.assets.iter().find(|a| a.path == path) {
+            respond(request, 200, asset.content_type, asset.body.to_string());
+            return;
+        }
+    }
+
+    if !path.starts_with("/api/") {
+        respond_json(request, 404, &json!({ "error": "not found" }));
+        return;
+    }
+
+    if method == Method::Options {
+        respond(request, 204, "text/plain", String::new());
+        return;
+    }
+
+    // Simple CSRF guard: cross-site pages cannot add this header without a
+    // CORS preflight, and we send no CORS headers.
+    if method == Method::Post || method == Method::Delete {
+        let ok = request.headers().iter().any(|h| {
+            h.field
+                .as_str()
+                .as_str()
+                .eq_ignore_ascii_case("x-manyglass")
+        });
+        if !ok {
+            respond_json(
+                request,
+                403,
+                &json!({ "error": "missing X-Manyglass header" }),
+            );
+            return;
+        }
+    }
+
+    let mut body = String::new();
+    if method == Method::Post {
+        let _ = request.as_reader().read_to_string(&mut body);
+    }
+
+    let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
+    let outcome: std::result::Result<(u16, Value), Error> = match (method, parts.as_slice()) {
+        (Method::Get, ["api", "health"]) => Ok((
+            200,
+            json!({ "ok": true, "name": "manyglass", "version": env!("CARGO_PKG_VERSION") }),
+        )),
+        (Method::Get, ["api", "example"]) => serde_json::from_str::<Value>(state.example_scenario)
+            .map(|value| (200, value))
+            .map_err(Error::from),
+        (Method::Get, ["api", "runs"]) => list_runs(state),
+        (Method::Post, ["api", "runs"]) => start_run(state, &body),
+        (Method::Get, ["api", "runs", id]) => get_run(state, id),
+        (Method::Delete, ["api", "runs", id]) => delete_run(state, id),
+        (Method::Get, ["api", "worker", "next"]) => Ok(worker_next(state, query)),
+        (Method::Post, ["api", "worker", "result"]) => worker_result(state, &body),
+        (Method::Get, ["api", "worker", "status"]) => Ok((
+            200,
+            json!({ "queued": state.pool.queued(), "pending": state.pool.pending() }),
+        )),
+        (Method::Get, ["api", "providers"]) => list_providers(state),
+        (Method::Post, ["api", "providers", id, "key"]) => save_provider_key(state, id, &body),
+        (Method::Get, ["api", "providers", id, "models"]) => provider_models(state, id),
+        (Method::Delete, ["api", "providers", id, "key"]) => remove_provider_key(state, id),
+        _ => Ok((404, json!({ "error": "not found" }))),
+    };
+
+    match outcome {
+        Ok((status, value)) => respond_json(request, status, &value),
+        Err(err) => {
+            let status = match &err {
+                Error::Invalid(_) => 400,
+                Error::NotFound(_) => 404,
+                Error::Model(_) | Error::ModelHttp { .. } => 502,
+                _ => 500,
+            };
+            respond_json(request, status, &json!({ "error": err.to_string() }));
+        }
+    }
+}
+
+fn respond_json(request: Request, status: u16, value: &Value) {
+    if status == 204 {
+        respond(request, 204, "application/json", String::new());
+        return;
+    }
+    respond(
+        request,
+        status,
+        "application/json; charset=utf-8",
+        value.to_string(),
+    );
+}
+
+fn respond(request: Request, status: u16, content_type: &str, body: String) {
+    let Ok(header) = Header::from_bytes("Content-Type", content_type) else {
+        return;
+    };
+    let mut response = Response::from_string(body)
+        .with_status_code(status)
+        .with_header(header);
+    if let Ok(cache) = Header::from_bytes("Cache-Control", "no-store") {
+        response = response.with_header(cache);
+    }
+    let _ = request.respond(response);
+}
+
+#[derive(Deserialize)]
+struct CreateRunRequest {
+    scenario: Scenario,
+    #[serde(default = "default_backend")]
+    backend: String,
+    #[serde(default)]
+    provider: Option<String>,
+    #[serde(default)]
+    model: Option<String>,
+    #[serde(default)]
+    seed: Option<u64>,
+    #[serde(default)]
+    rounds: Option<u32>,
+}
+
+fn default_backend() -> String {
+    "browser".to_string()
+}
+
+fn start_run(state: &Arc<AppState>, body: &str) -> std::result::Result<(u16, Value), Error> {
+    let request: CreateRunRequest =
+        serde_json::from_str(body).map_err(|e| Error::Invalid(format!("bad request JSON: {e}")))?;
+    let scenario = request.scenario;
+    scenario.validate()?;
+    let seed = request.seed.unwrap_or(1);
+    let rounds = request.rounds;
+    let total_rounds = scenario.effective_rounds(rounds);
+
+    let model: Box<dyn Model> = match request.backend.as_str() {
+        "browser" => Box::new(state.pool.clone()),
+        "provider" => {
+            let provider_id = request
+                .provider
+                .as_deref()
+                .ok_or_else(|| Error::Invalid("provider is required".into()))?;
+            let preset = providers::preset(provider_id)
+                .ok_or_else(|| Error::Invalid(format!("unknown provider: {provider_id}")))?;
+            let model_name = request
+                .model
+                .as_deref()
+                .map(str::trim)
+                .filter(|m| !m.is_empty())
+                .ok_or_else(|| Error::Invalid("model is required".into()))?;
+            let key = providers::load_key(&state.data_dir, preset.id)?.ok_or_else(|| {
+                Error::Invalid(format!(
+                    "no API key stored for {}. Add one in the providers panel or run `manyglass connect {}`.",
+                    preset.name, preset.id
+                ))
+            })?;
+            Box::new(CloudModel::new(preset, key, model_name))
+        }
+        other => return Err(Error::Invalid(format!("unknown backend: {other}"))),
+    };
+
+    let id = new_run_id(seed);
+    state.jobs.lock().unwrap().insert(
+        id.clone(),
+        JobView {
+            id: id.clone(),
+            status: RunStatus::Running,
+            title: scenario.title.clone(),
+            round: 0,
+            total_rounds,
+            actions: 0,
+            posts: 0,
+            mean_stance: 0.0,
+            error: None,
+        },
+    );
+
+    let shared = Arc::clone(state);
+    let run_id = id.clone();
+    thread::spawn(move || {
+        let mut actions_total = 0usize;
+        let outcome = {
+            let mut on_progress = |event: ProgressEvent| {
+                actions_total += event.actions;
+                if let Some(job) = shared.jobs.lock().unwrap().get_mut(&run_id) {
+                    job.round = event.round;
+                    job.total_rounds = event.total_rounds;
+                    job.actions = actions_total;
+                    job.posts = event.posts;
+                    job.mean_stance = event.mean_stance;
+                }
+            };
+            simulate_with_progress(&scenario, seed, rounds, &*model, &mut on_progress)
+        };
+
+        match outcome {
+            Ok(result) => {
+                let saved = shared
+                    .store
+                    .lock()
+                    .unwrap()
+                    .save_run_as(&run_id, &scenario, &result);
+                if let Some(job) = shared.jobs.lock().unwrap().get_mut(&run_id) {
+                    match saved {
+                        Ok(()) => {
+                            job.status = RunStatus::Done;
+                            job.round = result.rounds;
+                            job.posts = result.posts.len();
+                            job.mean_stance = result.final_mean_stance;
+                        }
+                        Err(err) => {
+                            job.status = RunStatus::Error;
+                            job.error = Some(format!("could not save run: {err}"));
+                        }
+                    }
+                }
+            }
+            Err(err) => {
+                if let Some(job) = shared.jobs.lock().unwrap().get_mut(&run_id) {
+                    job.status = RunStatus::Error;
+                    job.error = Some(err.to_string());
+                }
+            }
+        }
+    });
+
+    Ok((202, json!({ "id": id })))
+}
+
+fn list_runs(state: &Arc<AppState>) -> std::result::Result<(u16, Value), Error> {
+    let runs = state.store.lock().unwrap().list_runs()?;
+    let active: Vec<JobView> = state
+        .jobs
+        .lock()
+        .unwrap()
+        .values()
+        .filter(|j| j.status == RunStatus::Running)
+        .cloned()
+        .collect();
+    Ok((200, json!({ "runs": runs, "active": active })))
+}
+
+fn get_run(state: &Arc<AppState>, id: &str) -> std::result::Result<(u16, Value), Error> {
+    let job = state.jobs.lock().unwrap().get(id).cloned();
+    if let Some(job) = job {
+        match job.status {
+            RunStatus::Running => {
+                return Ok((
+                    200,
+                    json!({
+                        "id": id,
+                        "status": "running",
+                        "progress": {
+                            "title": job.title,
+                            "round": job.round,
+                            "total_rounds": job.total_rounds,
+                            "actions": job.actions,
+                            "posts": job.posts,
+                            "mean_stance": job.mean_stance,
+                        }
+                    }),
+                ));
+            }
+            RunStatus::Error => {
+                return Ok((
+                    200,
+                    json!({ "id": id, "status": "error", "error": job.error }),
+                ));
+            }
+            RunStatus::Done => {}
+        }
+    }
+
+    match state.store.lock().unwrap().load_run(id) {
+        Ok(run) => {
+            let report = render_markdown(&run);
+            Ok((
+                200,
+                json!({ "id": id, "status": "done", "report": report, "result": run.result }),
+            ))
+        }
+        Err(Error::NotFound(_)) => Err(Error::NotFound(id.to_string())),
+        Err(err) => Err(err),
+    }
+}
+
+fn delete_run(state: &Arc<AppState>, id: &str) -> std::result::Result<(u16, Value), Error> {
+    let removed = state.store.lock().unwrap().delete_run(id)?;
+    state.jobs.lock().unwrap().remove(id);
+    if removed {
+        Ok((200, json!({ "deleted": true })))
+    } else {
+        Err(Error::NotFound(id.to_string()))
+    }
+}
+
+fn query_value<'a>(query: &'a str, key: &str) -> Option<&'a str> {
+    query.split('&').find_map(|pair| {
+        let (k, v) = pair.split_once('=')?;
+        (k == key).then_some(v)
+    })
+}
+
+fn worker_next(state: &Arc<AppState>, query: &str) -> (u16, Value) {
+    let wait = query_value(query, "wait")
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(25)
+        .clamp(1, 60);
+    match state.pool.next_job(Duration::from_secs(wait)) {
+        Some(job) => (200, serde_json::to_value(job).unwrap_or(Value::Null)),
+        None => (204, Value::Null),
+    }
+}
+
+#[derive(Deserialize)]
+struct WorkerResult {
+    id: u64,
+    #[serde(default)]
+    text: Option<String>,
+    #[serde(default)]
+    error: Option<String>,
+}
+
+fn worker_result(state: &Arc<AppState>, body: &str) -> std::result::Result<(u16, Value), Error> {
+    let result: WorkerResult =
+        serde_json::from_str(body).map_err(|e| Error::Invalid(format!("bad result JSON: {e}")))?;
+    let accepted = match result.error {
+        Some(message) => state.pool.submit_result(result.id, Err(message)),
+        None => state
+            .pool
+            .submit_result(result.id, Ok(result.text.unwrap_or_default())),
+    };
+    if accepted {
+        Ok((200, json!({ "ok": true })))
+    } else {
+        Err(Error::NotFound(format!("unknown job {}", result.id)))
+    }
+}
+
+fn list_providers(state: &Arc<AppState>) -> std::result::Result<(u16, Value), Error> {
+    let keys = providers::load_all_keys(&state.data_dir)?;
+    let list: Vec<Value> = providers::PRESETS
+        .iter()
+        .map(|p| {
+            let key = keys.get(p.id);
+            json!({
+                "id": p.id,
+                "name": p.name,
+                "style": p.style.as_str(),
+                "note": p.note,
+                "env_var": p.env_var,
+                "connected": key.is_some(),
+                "key_hint": key.map(|k| providers::mask_key(k)),
+            })
+        })
+        .collect();
+    Ok((200, json!({ "providers": list })))
+}
+
+fn find_preset(id: &str) -> std::result::Result<&'static providers::ProviderPreset, Error> {
+    providers::preset(id).ok_or_else(|| Error::Invalid(format!("unknown provider: {id}")))
+}
+
+fn save_provider_key(
+    state: &Arc<AppState>,
+    id: &str,
+    body: &str,
+) -> std::result::Result<(u16, Value), Error> {
+    let preset = find_preset(id)?;
+    let value: Value =
+        serde_json::from_str(body).map_err(|e| Error::Invalid(format!("bad request JSON: {e}")))?;
+    let key = value
+        .get("key")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|k| !k.is_empty())
+        .ok_or_else(|| Error::Invalid("key is required".into()))?;
+    let models = providers::list_models(preset, key)?;
+    providers::save_key(&state.data_dir, preset.id, key)?;
+    Ok((
+        200,
+        json!({
+            "id": preset.id,
+            "connected": true,
+            "key_hint": providers::mask_key(key),
+            "models": models,
+        }),
+    ))
+}
+
+fn provider_models(state: &Arc<AppState>, id: &str) -> std::result::Result<(u16, Value), Error> {
+    let preset = find_preset(id)?;
+    let key = providers::load_key(&state.data_dir, preset.id)?
+        .ok_or_else(|| Error::Invalid(format!("no API key stored for {}", preset.name)))?;
+    let models = providers::list_models(preset, &key)?;
+    Ok((200, json!({ "id": preset.id, "models": models })))
+}
+
+fn remove_provider_key(
+    state: &Arc<AppState>,
+    id: &str,
+) -> std::result::Result<(u16, Value), Error> {
+    let preset = find_preset(id)?;
+    let removed = providers::remove_key(&state.data_dir, preset.id)?;
+    Ok((200, json!({ "id": preset.id, "removed": removed })))
+}

@@ -15,6 +15,7 @@ pub mod providers;
 pub mod report;
 pub mod rng;
 pub mod scenario;
+pub mod server;
 pub mod store;
 pub mod types;
 pub mod worker_pool;
@@ -26,6 +27,7 @@ pub use providers::{CloudModel, ProviderPreset, PRESETS};
 pub use report::render_markdown;
 pub use rng::Rng;
 pub use scenario::{AgentSpec, Entity, KnowledgeMap, Relation, Scenario};
+pub use server::{serve, serve_loop, AppState, StaticFile};
 pub use store::Store;
 pub use types::{
     ActionKind, ActionRecord, Agent, AgentFinal, GroupStat, Post, PostKind, ProgressEvent,

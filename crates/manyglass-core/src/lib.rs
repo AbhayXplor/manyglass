@@ -1,0 +1,30 @@
+//! Core simulation engine for Manyglass.
+//!
+//! Manyglass is a small, local-first scenario sandbox. A scenario describes a
+//! situation, a question, possible outcomes, and a small crowd of agents. The
+//! engine runs the crowd over a number of rounds. Every agent reads a short
+//! feed, takes one action through a model backend, and updates its view.
+//!
+//! The engine is deterministic for a given seed and model outputs.
+
+pub mod engine;
+pub mod error;
+pub mod inference;
+pub mod prompt;
+pub mod report;
+pub mod rng;
+pub mod scenario;
+pub mod store;
+pub mod types;
+
+pub use engine::simulate;
+pub use error::{Error, Result};
+pub use inference::{CompletionRequest, CompletionResponse, Model, OpenAiCompat, ScriptedModel};
+pub use report::render_markdown;
+pub use rng::Rng;
+pub use scenario::{AgentSpec, Entity, KnowledgeMap, Relation, Scenario};
+pub use store::Store;
+pub use types::{
+    ActionKind, ActionRecord, Agent, AgentFinal, GroupStat, Post, PostKind, RawAction,
+    RoundSnapshot, RunResult, RunSummary, StoredRun,
+};

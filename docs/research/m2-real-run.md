@@ -73,11 +73,28 @@ What the evidence does **not** support yet:
 - **Herding is possible.** Seed 3 rose +15.2 points in 8 rounds; agents moved up to +48 points. The model's `delta` range (-15..+15) is wide for one like or post. A damped model delta and self-consistency (for example 2–3 samples, majority action, median delta) are the next tuning candidates.
 - **Browser WebGPU worker not exercised live in this test.** The server + worker queue path was tested with a simulated worker in `cargo test`; the CLI path above uses a real model. The WebGPU browser run needs a real browser check.
 
+## Browser WebGPU live check
+
+After the CLI runs, the browser worker was exercised live: `manyglass serve`, opened in the preview Chromium browser. WebGPU reported `intel gen-12lp` (the browser used the integrated GPU).
+
+- **Load:** SmolLM2-360M-Instruct-q4f16_1-MLC downloaded (~127 MB of weights reported in progress) and loaded as a browser worker in about 25 seconds; first load only.
+- **Run:** the example scenario (`examples/harbor-fees.json`, 12 agents) with 2 rounds, browser backend. 20 prompts were answered by the worker in about 60 seconds (~3 s per prompt on the integrated GPU). The run finished, saved to SQLite, and the rendered report appeared in the UI.
+- **Pipeline result:** the server → long-poll worker queue → WebGPU generation → engine → store → report path works end to end.
+- **Model result:** SmolLM2-360M was not usable for this task. Every one of the 20 turns ended as `ignore`: 10 `missing target` (it chose like/reply/repost with no target on an empty feed), 6 with `max 12 words` as the reason, 3 `no json`, 1 `bad json`. Its `text` and `why` fields were template echoes (`"max 15 words"`, `"max 12 words"`). The timeline stayed flat at 48.8, the starting mean.
+
+What this changed:
+
+1. The web UI now marks SmolLM2-360M as "weak JSON" and tells users to pick Llama 3.2 1B or larger if most turns show as ignore. The default stays Llama 3.2 1B.
+2. Prompt: an empty feed now says there is nothing to like, reply to, or repost, and asks for `post` or `ignore`.
+3. Engine: a like/reply/repost with no target on an empty feed becomes a post when there is real text. Template placeholders (`max 15 words`, `max 12 words`, `max 22 words`) are never used as post text or reasons.
+
+Lesson: 360M models echo the JSON template. A live browser run on the default 1B model (or Qwen2.5-0.5B, which worked over the CLI path) is the next check.
+
 ## Next steps (in order)
 
 1. **Web UI for many runs**: a `--runs`-style option in the UI and multi-run shares on screen (uses `summarize()` which is already in core).
 2. **Damp model deltas and add self-consistency** for small models; measure JSON parse rate and seed spread before/after.
-3. **Compare models**: Qwen2.5-0.5B vs Llama-3.2-1B vs Qwen2.5-1.5B or Qwen3-0.6B (with thinking off) on the same 5 seeds.
+3. **Compare models**: Qwen2.5-0.5B vs Llama-3.2-1B (browser default) vs Qwen2.5-1.5B or Qwen3-1.7B on the same 5 seeds. Skip SmolLM2-360M for structured JSON tasks.
 4. **M4 scoring page**: 15–30 dated events with known outcomes; score crowd shares vs single big agent vs base rate with Brier score and calibration error. Only then can we say "accurate" or "not".
 
 ## Reproduce

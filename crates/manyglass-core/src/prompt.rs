@@ -103,7 +103,9 @@ pub fn build_prompt(
 
     let mut feed_text = String::new();
     if feed.is_empty() {
-        feed_text.push_str("(empty)");
+        feed_text.push_str(
+            "(empty - nothing to like, reply to, or repost yet. Choose \"post\" or \"ignore\".)",
+        );
     } else {
         for post in feed {
             let author = &agents[post.agent];

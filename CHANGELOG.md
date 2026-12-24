@@ -14,6 +14,7 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 
 ### Fixed
 
+- Google thinking models: output requests get 512 extra tokens of headroom, and non-lite `gemini-3*` models request `thinkingConfig.thinkingLevel = LOW`, so a small reply budget is not used up by internal thinking. Verified with one `gemini-3.5-flash` chat call (complete reply in 45 s); `gemini-3.8-flash` returned HTTP 503 during the check and is not yet verified live.
 - Google Gemini backend: send the key in the `x-goog-api-key` header (no key in the URL), skip thought parts, join text parts, report blocked prompts and empty replies clearly, retry HTTP 429/5xx with the Retry-After or RetryInfo wait, and send the crowd action JSON schema as structured output when the model accepts it.
 
 ### Added

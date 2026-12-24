@@ -49,7 +49,7 @@ Milestones are intentionally small. Each one ends with working software, tests, 
 - [x] Desktop shell (`desktop/`, tao + wry): native window, ephemeral local server, app-data folder, `--smoke` self-test
 - [x] Desktop CI (Windows build/tests/size, Linux WebKitGTK check) and release-build workflow (Windows, Linux, macOS)
 - [x] Live checks with Gemini 3.5 Flash-Lite (run, chat, fork, score), Ollama qwen2.5:0.5b, and the desktop `--smoke`
-- [ ] Google thinking-model output headroom (gemini-3.8-flash returned a cut-off reply; follow-up issue)
+- [x] Google thinking-model output headroom (512 extra tokens, `thinkingLevel: LOW` for non-lite Gemini 3; verified with gemini-3.5-flash: complete reply in 45 s. gemini-3.8-flash stayed HTTP 503 high demand)
 
 ## Later (not committed)
 - Mobile apps (Tauri 2 wrapper around the same UI and API)

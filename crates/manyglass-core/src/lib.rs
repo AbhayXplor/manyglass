@@ -9,6 +9,7 @@
 
 pub mod engine;
 pub mod error;
+pub mod fork;
 pub mod inference;
 pub mod prompt;
 pub mod providers;
@@ -21,8 +22,11 @@ pub mod summary;
 pub mod types;
 pub mod worker_pool;
 
-pub use engine::{simulate, simulate_with_progress};
+pub use engine::{simulate, simulate_with_interventions, simulate_with_progress};
 pub use error::{Error, Result};
+pub use fork::{
+    compare_fork, render_fork_markdown, AgentShift, ForkComparison, ForkRound, Intervention,
+};
 pub use inference::{
     CompletionRequest, CompletionResponse, Model, OpenAiCompat, ScriptedModel, SelfConsistent,
 };

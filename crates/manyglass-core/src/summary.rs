@@ -214,6 +214,7 @@ mod tests {
             agents: vec![],
             posts: vec![],
             actions: vec![],
+            interventions: vec![],
         }
     }
 
@@ -294,6 +295,7 @@ mod tests {
                 parent: None,
                 text: (*text).to_string(),
                 likes: *likes,
+                source: None,
             })
             .collect();
         result

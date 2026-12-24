@@ -20,6 +20,7 @@ manyglass - a small lens on how crowds react
 
 USAGE:
   manyglass run <scenario.json> [options]
+  manyglass fork <run-id> --at-round K --event TEXT [--source NAME] [options]
   manyglass list [--data DIR]
   manyglass show <run-id> [--data DIR]
   manyglass export <run-id> --out <file> [--data DIR]
@@ -45,6 +46,9 @@ RUN OPTIONS:
                               the median delta (1 to 10, default 1). Cost scales with N.
   --rounds N                  Override the scenario round count
   --report FILE               Also write the Markdown report to FILE
+  --at-round K                Fork: round (1 to run rounds) where the event is injected
+  --event TEXT                Fork: event text added to the feed at that round
+  --source NAME               Fork: source label for the event (default: Breaking event)
   --data DIR                  Data directory (default: ./data or $MANYGLASS_DATA)
 
 SERVE OPTIONS:
@@ -78,6 +82,9 @@ const VALUE_FLAGS: &[&str] = &[
     "--samples",
     "--rounds",
     "--report",
+    "--at-round",
+    "--event",
+    "--source",
     "--data",
     "--out",
     "--port",
@@ -101,6 +108,7 @@ fn run() -> manyglass_core::Result<()> {
     };
     match command.as_str() {
         "run" => cmd_run(&args[1..]),
+        "fork" => cmd_fork(&args[1..]),
         "list" => cmd_list(&args[1..]),
         "show" => cmd_show(&args[1..]),
         "export" => cmd_export(&args[1..]),
@@ -368,6 +376,69 @@ fn cmd_run_many(
         println!("\nSummary written: {}", path.display());
     }
     println!("\n{report}");
+    Ok(())
+}
+
+fn cmd_fork(args: &[String]) -> manyglass_core::Result<()> {
+    let positional = positional(args);
+    let run_id = positional.first().ok_or_else(|| {
+        Error::Invalid(
+            "usage: manyglass fork <run-id> --at-round K --event TEXT [--source NAME] [options]"
+                .into(),
+        )
+    })?;
+    let at_round = parse_u64(args, "--at-round")?.ok_or_else(|| {
+        Error::Invalid("--at-round K is required (round 1 to the run round count)".into())
+    })?;
+    if at_round == 0 || at_round > u32::MAX as u64 {
+        return Err(Error::Invalid("--at-round must be at least 1".into()));
+    }
+    let event = flag(args, "--event")
+        .map(|text| text.trim().to_string())
+        .filter(|text| !text.is_empty())
+        .ok_or_else(|| Error::Invalid("--event TEXT is required".into()))?;
+    let source = flag(args, "--source").unwrap_or_else(|| "Breaking event".to_string());
+    let data = data_dir(args);
+    let baseline = {
+        let store = Store::open(&data)?;
+        store.load_run(run_id)?
+    };
+    let backend = make_backend(args, &data)?;
+    if backend.name() == "scripted-test" {
+        eprintln!(
+            "note: using the scripted test backend. It writes fixed text and is not a real model."
+        );
+    }
+    let intervention = manyglass_core::Intervention {
+        round: at_round as u32,
+        text: event,
+        source,
+    };
+    let mut noop = |_event: manyglass_core::ProgressEvent| {};
+    let forked = manyglass_core::simulate_with_interventions(
+        &baseline.scenario,
+        baseline.result.seed,
+        Some(baseline.result.rounds),
+        backend.as_ref(),
+        &[intervention],
+        &mut noop,
+    )?;
+    let comparison = manyglass_core::compare_fork(&baseline.result, &forked)?;
+    let report = manyglass_core::render_fork_markdown(&comparison);
+    let fork_id = {
+        let mut store = Store::open(&data)?;
+        store.save_run(&baseline.scenario, &forked)?
+    };
+    println!(
+        "Fork saved: {fork_id} (baseline {run_id}, seed {})",
+        baseline.result.seed
+    );
+    println!();
+    if let Some(out) = flag(args, "--report") {
+        write_text_file(Path::new(&out), &report)?;
+        println!("Fork report written: {out}\n");
+    }
+    print!("{report}");
     Ok(())
 }
 

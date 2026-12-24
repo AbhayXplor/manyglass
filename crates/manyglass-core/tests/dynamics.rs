@@ -288,6 +288,43 @@ fn short_reason_and_short_message_are_template_echoes() {
 }
 
 #[test]
+fn model_deltas_are_damped() {
+    struct PostsMax;
+    impl Model for PostsMax {
+        fn name(&self) -> &str {
+            "max-delta-test"
+        }
+        fn complete(&self, _request: &CompletionRequest) -> Result<CompletionResponse> {
+            Ok(CompletionResponse {
+                text: r#"{"action":"post","target":null,"delta":15,"why":"excited","text":"Big change today."}"#.into(),
+            })
+        }
+    }
+
+    let scenario = scenario(40.0, 70.0, 90.0);
+    let result = simulate(&scenario, 1, Some(1), &PostsMax).unwrap();
+    assert_eq!(result.actions.len(), 2);
+    for action in &result.actions {
+        assert!(
+            (action.delta - 7.5).abs() < 0.001,
+            "a post has no social pull, so the damped model delta is recorded: {action:?}"
+        );
+    }
+    let reader = result.agents.iter().find(|a| a.name == "Reader").unwrap();
+    let author = result.agents.iter().find(|a| a.name == "Author").unwrap();
+    assert!(
+        (reader.stance_end - 47.5).abs() < 0.001,
+        "{}",
+        reader.stance_end
+    );
+    assert!(
+        (author.stance_end - 77.5).abs() < 0.001,
+        "{}",
+        author.stance_end
+    );
+}
+
+#[test]
 fn social_pull_rules_hold() {
     let up = social_pull("like", 40.0, 60.0, 80.0);
     let down = social_pull("like", 60.0, 40.0, 80.0);

@@ -17,6 +17,7 @@ use crate::chat::{self, ChatMessage};
 use crate::engine::simulate_with_progress;
 use crate::error::{Error, Result};
 use crate::inference::Model;
+use crate::local;
 use crate::prompt::truncate_chars;
 use crate::providers::{self, CloudModel};
 use crate::report::{render_markdown, render_multi_markdown};
@@ -208,6 +209,7 @@ fn handle(state: &Arc<AppState>, mut request: Request) {
             200,
             json!({ "queued": state.pool.queued(), "pending": state.pool.pending() }),
         )),
+        (Method::Get, ["api", "local"]) => Ok((200, json!({ "runtimes": local::detect() }))),
         (Method::Get, ["api", "providers"]) => list_providers(state),
         (Method::Post, ["api", "providers", id, "key"]) => save_provider_key(state, id, &body),
         (Method::Get, ["api", "providers", id, "models"]) => provider_models(state, id),
@@ -265,6 +267,8 @@ struct CreateRunRequest {
     #[serde(default)]
     model: Option<String>,
     #[serde(default)]
+    base_url: Option<String>,
+    #[serde(default)]
     seed: Option<u64>,
     #[serde(default)]
     rounds: Option<u32>,
@@ -281,9 +285,11 @@ fn build_model(
     backend: &str,
     provider: Option<&str>,
     model: Option<&str>,
+    base_url: Option<&str>,
 ) -> Result<Box<dyn Model>> {
     match backend {
         "browser" => Ok(Box::new(state.pool.clone())),
+        "local" => Ok(Box::new(local::resolve_model(base_url, model)?)),
         "provider" => {
             let provider_id =
                 provider.ok_or_else(|| Error::Invalid("provider is required".into()))?;
@@ -324,6 +330,7 @@ fn start_run(state: &Arc<AppState>, body: &str) -> std::result::Result<(u16, Val
         &request.backend,
         request.provider.as_deref(),
         request.model.as_deref(),
+        request.base_url.as_deref(),
     )?;
 
     let id = new_run_id(seed);
@@ -542,6 +549,8 @@ struct ScoreRequest {
     #[serde(default)]
     model: Option<String>,
     #[serde(default)]
+    base_url: Option<String>,
+    #[serde(default)]
     runs: Option<u32>,
     #[serde(default)]
     rounds: Option<u32>,
@@ -570,6 +579,7 @@ fn run_scores(state: &Arc<AppState>, body: &str) -> std::result::Result<(u16, Va
         backend,
         request.provider.as_deref(),
         request.model.as_deref(),
+        request.base_url.as_deref(),
     )?;
     let summary = score_events(
         &events,
@@ -607,6 +617,8 @@ struct ChatRequest {
     provider: Option<String>,
     #[serde(default)]
     model: Option<String>,
+    #[serde(default)]
+    base_url: Option<String>,
 }
 
 fn chat_with_run(
@@ -652,6 +664,7 @@ fn chat_with_run(
         backend,
         request.provider.as_deref(),
         request.model.as_deref(),
+        request.base_url.as_deref(),
     )?;
     let reply = chat::chat_with_agent(
         &run,

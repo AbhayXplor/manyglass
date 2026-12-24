@@ -313,10 +313,31 @@ pub struct CloudModel {
 impl CloudModel {
     /// Create a cloud model from a preset, key, and model name.
     pub fn new(preset: &ProviderPreset, api_key: impl Into<String>, model: &str) -> Self {
+        Self::with_style(preset.style, preset.name, preset.base_url, api_key, model)
+    }
+
+    /// Create an OpenAI-compatible model for a named endpoint. An empty key
+    /// sends no Authorization header, which is what local runtimes expect.
+    pub fn openai_compatible(
+        name: &str,
+        base_url: &str,
+        api_key: impl Into<String>,
+        model: &str,
+    ) -> Self {
+        Self::with_style(ApiStyle::OpenAi, name, base_url, api_key, model)
+    }
+
+    fn with_style(
+        style: ApiStyle,
+        provider_name: &str,
+        base_url: &str,
+        api_key: impl Into<String>,
+        model: &str,
+    ) -> Self {
         Self {
-            style: preset.style,
-            provider_name: preset.name.to_string(),
-            base_url: preset.base_url.trim_end_matches('/').to_string(),
+            style,
+            provider_name: provider_name.to_string(),
+            base_url: base_url.trim_end_matches('/').to_string(),
             api_key: api_key.into(),
             model_name: model.trim().to_string(),
             agent: http_agent(120),
@@ -337,11 +358,14 @@ impl CloudModel {
         let what = format!("{} chat", self.provider_name);
         let value = send_json_retrying(
             || {
-                self.agent
+                let mut request = self
+                    .agent
                     .post(&url)
-                    .set("Authorization", &format!("Bearer {}", self.api_key))
-                    .set("Content-Type", "application/json")
-                    .send_json(&body)
+                    .set("Content-Type", "application/json");
+                if !self.api_key.is_empty() {
+                    request = request.set("Authorization", &format!("Bearer {}", self.api_key));
+                }
+                request.send_json(&body)
             },
             &what,
         )?;
@@ -950,6 +974,23 @@ mod tests {
             "Google RetryInfo is used when the header is missing"
         );
         assert_eq!(retry_delay(503, None, "oops", 1), Duration::from_secs(2));
+    }
+
+    #[test]
+    fn empty_key_omits_authorization_header() {
+        let body = r#"{"choices":[{"message":{"role":"assistant","content":"hi"}}]}"#;
+        let (base, handle) = mock_server(body);
+        let model =
+            CloudModel::openai_compatible("Ollama", &format!("{base}/v1"), "", "qwen2.5:0.5b");
+        assert_eq!(model.name(), "qwen2.5:0.5b");
+        let reply = model.complete(&sample_request()).unwrap();
+        assert_eq!(reply.text, "hi");
+        let captured = handle.join().unwrap();
+        assert!(captured.starts_with("POST /v1/chat/completions "));
+        assert!(
+            !captured.to_lowercase().contains("authorization"),
+            "local runtimes need no key: {captured}"
+        );
     }
 
     #[test]

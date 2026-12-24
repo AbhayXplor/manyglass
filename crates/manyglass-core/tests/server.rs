@@ -751,3 +751,149 @@ fn scores_api_runs_scoring_through_the_worker_and_saves() {
     stop.store(true, Ordering::SeqCst);
     worker.join().unwrap();
 }
+
+/// Fake local OpenAI-compatible runtime (Ollama-style) for the local backend.
+fn spawn_fake_local(stop: Arc<AtomicBool>) -> String {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    listener.set_nonblocking(true).unwrap();
+    thread::spawn(move || {
+        while !stop.load(Ordering::SeqCst) {
+            match listener.accept() {
+                Ok((mut stream, _)) => {
+                    let _ = stream.set_nonblocking(false);
+                    let mut buffer = Vec::new();
+                    let mut chunk = [0u8; 4096];
+                    loop {
+                        match std::io::Read::read(&mut stream, &mut chunk) {
+                            Ok(0) | Err(_) => break,
+                            Ok(n) => buffer.extend_from_slice(&chunk[..n]),
+                        }
+                        if let Some(pos) = buffer.windows(4).position(|w| w == b"\r\n\r\n") {
+                            let text = String::from_utf8_lossy(&buffer[..pos]).to_lowercase();
+                            let len = text
+                                .lines()
+                                .find_map(|l| {
+                                    l.strip_prefix("content-length:")
+                                        .and_then(|v| v.trim().parse::<usize>().ok())
+                                })
+                                .unwrap_or(0);
+                            if buffer.len() >= pos + 4 + len {
+                                break;
+                            }
+                        }
+                    }
+                    let request = String::from_utf8_lossy(&buffer).to_string();
+                    let response = if request.starts_with("GET /v1/models ") {
+                        r#"{"object":"list","data":[{"id":"fake-local","object":"model"}]}"#
+                            .to_string()
+                    } else {
+                        let content = r#"{"action":"post","target":null,"delta":1,"why":"local test","text":"hello from the local runtime"}"#;
+                        json!({
+                            "choices": [{ "message": { "role": "assistant", "content": content } }]
+                        })
+                        .to_string()
+                    };
+                    let out = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                        response.len(),
+                        response
+                    );
+                    let _ = std::io::Write::write_all(&mut stream, out.as_bytes());
+                    let _ = std::io::Write::flush(&mut stream);
+                }
+                Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
+                    thread::sleep(Duration::from_millis(10));
+                }
+                Err(_) => break,
+            }
+        }
+    });
+    format!("http://{addr}/v1")
+}
+
+#[test]
+fn local_backend_detects_and_runs_through_a_local_runtime() {
+    let (base, _dir) = start_server();
+    let stop = Arc::new(AtomicBool::new(false));
+    let local_url = spawn_fake_local(Arc::clone(&stop));
+
+    // The scan endpoint always returns a runtimes array.
+    let (status, body) = call("GET", &format!("{base}/api/local"), None, false);
+    assert_eq!(status, 200, "{body}");
+    let value: Value = serde_json::from_str(&body).unwrap();
+    assert!(value["runtimes"].is_array(), "{body}");
+
+    let scenario = json!({
+        "title": "Local backend test",
+        "seed_text": "A tiny local test.",
+        "question": "Which way?",
+        "options": ["No", "Yes"],
+        "rounds": 1,
+        "agents": [
+            { "name": "A", "bio": "tester", "stance": 50, "activity": 1.0 },
+            { "name": "B", "bio": "tester", "stance": 50, "activity": 1.0 }
+        ]
+    });
+    let payload = json!({
+        "scenario": scenario.clone(),
+        "backend": "local",
+        "base_url": local_url,
+        "model": "fake-local",
+        "seed": 1
+    });
+    let (status, body) = call(
+        "POST",
+        &format!("{base}/api/runs"),
+        Some(&payload.to_string()),
+        true,
+    );
+    assert_eq!(status, 202, "{body}");
+    let id = serde_json::from_str::<Value>(&body).unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut last = Value::Null;
+    while Instant::now() < deadline {
+        let (status, body) = call("GET", &format!("{base}/api/runs/{id}"), None, false);
+        assert_eq!(status, 200, "{body}");
+        let value: Value = serde_json::from_str(&body).unwrap();
+        if value["status"] == "done" {
+            last = value;
+            break;
+        }
+        assert_ne!(value["status"], "error", "{body}");
+        thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(last["status"], "done", "run finished");
+    assert_eq!(last["result"]["model"], "fake-local");
+    let report = last["report"].as_str().unwrap();
+    assert!(report.contains("Local backend test"), "{report}");
+    let actions = last["result"]["actions"].as_array().unwrap();
+    assert!(
+        actions
+            .iter()
+            .any(|a| a["text"] == "hello from the local runtime"),
+        "{actions:?}"
+    );
+
+    // Non-loopback local URLs are rejected.
+    let payload = json!({
+        "scenario": scenario,
+        "backend": "local",
+        "base_url": "http://example.com/v1",
+        "model": "m"
+    });
+    let (status, body) = call(
+        "POST",
+        &format!("{base}/api/runs"),
+        Some(&payload.to_string()),
+        true,
+    );
+    assert_eq!(status, 400, "{body}");
+    assert!(body.contains("only talks to this machine"), "{body}");
+
+    stop.store(true, Ordering::SeqCst);
+}

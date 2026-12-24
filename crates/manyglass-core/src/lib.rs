@@ -12,6 +12,7 @@ pub mod engine;
 pub mod error;
 pub mod fork;
 pub mod inference;
+pub mod local;
 pub mod prompt;
 pub mod providers;
 pub mod report;
@@ -36,6 +37,7 @@ pub use fork::{
 pub use inference::{
     CompletionRequest, CompletionResponse, Model, OpenAiCompat, ScriptedModel, SelfConsistent,
 };
+pub use local::{LocalPreset, LocalRuntime, LOCAL_PRESETS};
 pub use providers::{CloudModel, ProviderPreset, PRESETS};
 pub use report::{render_markdown, render_multi_markdown};
 pub use rng::Rng;

@@ -431,9 +431,12 @@ impl CloudModel {
 
     fn google_body(&self, request: &CompletionRequest, with_schema: bool) -> Value {
         let mut generation = json!({
-            "maxOutputTokens": request.max_tokens,
+            "maxOutputTokens": google_output_budget(request.max_tokens),
             "temperature": request.temperature
         });
+        if let Some(thinking) = google_thinking(&self.model_name) {
+            generation["thinkingConfig"] = thinking;
+        }
         if with_schema {
             if let Some(schema) = request
                 .json_schema
@@ -527,6 +530,26 @@ impl CloudModel {
         };
         let text = self.google_reply_text(&value)?;
         Ok(CompletionResponse { text })
+    }
+}
+
+/// Output cap for Google requests. Gemini 3 models count internal thinking
+/// against `maxOutputTokens`, so a small visible-reply budget (128 for crowd
+/// actions, 160 for chat) can run out before any text appears. The extra room
+/// is only a cap; it does not force the model to write a longer reply.
+fn google_output_budget(max_tokens: u32) -> u32 {
+    max_tokens.saturating_add(512)
+}
+
+/// Thinking setting for Gemini models that think by default. Lite models
+/// already default to minimal thinking; other Gemini 3 models accept
+/// `thinkingLevel`. Older models and unknown names keep the API default.
+fn google_thinking(model: &str) -> Option<Value> {
+    let name = model.to_ascii_lowercase();
+    if name.starts_with("gemini-3") && !name.contains("lite") {
+        Some(json!({ "thinkingLevel": "LOW" }))
+    } else {
+        None
     }
 }
 
@@ -874,6 +897,40 @@ mod tests {
         assert!(
             captured.contains("\"additionalProperties\":false"),
             "{captured}"
+        );
+    }
+
+    #[test]
+    fn google_thinking_models_get_headroom_and_low_thinking() {
+        let preset = test_preset(ApiStyle::Google, "https://example.test/v1beta");
+        let mut request = sample_request();
+
+        let flash = CloudModel::new(&preset, "AIza-test", "gemini-3.8-flash");
+        let body = flash.google_body(&request, false);
+        assert_eq!(body["generationConfig"]["maxOutputTokens"], 612);
+        assert_eq!(
+            body["generationConfig"]["thinkingConfig"]["thinkingLevel"],
+            "LOW"
+        );
+
+        let lite = CloudModel::new(&preset, "AIza-test", "gemini-3.5-flash-lite");
+        let body = lite.google_body(&request, false);
+        assert_eq!(body["generationConfig"]["maxOutputTokens"], 612);
+        assert!(
+            body["generationConfig"].get("thinkingConfig").is_none(),
+            "lite models already default to minimal thinking"
+        );
+
+        let old = CloudModel::new(&preset, "AIza-test", "gemini-2.5-pro");
+        let body = old.google_body(&request, false);
+        assert!(body["generationConfig"].get("thinkingConfig").is_none());
+        assert_eq!(body["generationConfig"]["maxOutputTokens"], 612);
+
+        request.max_tokens = 4000;
+        let body = flash.google_body(&request, false);
+        assert_eq!(
+            body["generationConfig"]["maxOutputTokens"], 4512,
+            "headroom scales with the request"
         );
     }
 

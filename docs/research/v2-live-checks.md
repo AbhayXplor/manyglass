@@ -68,8 +68,8 @@ Command: `manyglass score --events examples/events.json --runs 1 --rounds 2 --ba
 
 - One chat request for the same Nora question used the normal chat budget (160 output tokens). It took **107 s** and returned only `**Identify relevant details from notes:**` - no answer.
 - Likely cause: Gemini 3 models spend output tokens on internal thinking, which counts against `maxOutputTokens`; a 160-token budget can be used up before visible text.
-- A direct probe with `thinkingLevel: LOW` and 200 output tokens returned **HTTP 503** ("This model is currently experiencing high demand"), so 3.8 Flash could not be re-checked in this cycle.
-- Follow-up issue: give Google requests extra output headroom and set `thinkingLevel: LOW` for non-lite Gemini 3 models (see ROADMAP M5 / open issue).
+- A direct probe with `thinkingLevel: LOW` and 200 output tokens returned **HTTP 503** ("This model is currently experiencing high demand").
+- **Fix and re-check (issue #58):** Google requests now get 512 extra output tokens of headroom, and non-lite `gemini-3*` models request `thinkingConfig.thinkingLevel = LOW` (lite models keep their minimal default). After the fix, `gemini-3.8-flash` still returned HTTP 503 after all retries (58 s). The same chat request to **gemini-3.5-flash** (also a non-lite Gemini 3 model) finished in **45 s** with a complete reply: "I initially leaned toward a mixed reaction to the harbor parking fee, but I shifted more toward expecting backlash as the discussion unfolded. Hearing from commuters like Tom and early-shift workers like Mara made it clear how heavily this fee impacts people who lack practical transit alternatives." So the new request shape is accepted by a non-lite Gemini 3 model and no longer cuts the reply off; a 3.8 Flash run is still open for when the model has capacity.
 
 ## 3. Local model backend with Ollama (`qwen2.5:0.5b`, 2 rounds)
 
@@ -94,6 +94,6 @@ Command: `manyglass run examples/harbor-fees.json --backend local --model qwen2.
 - **WebLLM inside the desktop window:** the webview reports WebGPU with an adapter, but loading and running a WebLLM model there was not tried. Until tested, use a local runtime (Ollama/LM Studio/llama.cpp) for local models in the desktop app.
 - **macOS and Linux desktop runtime:** macOS was not built here; Linux was compile-checked only in CI (no window run). The release workflow builds all three but has not been run yet.
 - **Installers / signing / auto-update:** the release workflow uploads plain binaries, not MSI/DMG/AppImage packages.
-- **Gemini 3.8 Flash and other Gemini models:** only the 3.8 Flash attempt above; no other model besides 3.5 Flash-Lite was tested. Other cloud providers (OpenAI, Anthropic, OpenRouter, ...) were not live-checked with fresh keys.
+- **Gemini 3.8 Flash and other Gemini models:** 3.8 Flash never returned content (503). Besides 3.5 Flash-Lite (full run, chat, fork, score), only one 3.5 Flash chat call was checked. Other cloud providers (OpenAI, Anthropic, OpenRouter, ...) were not live-checked with fresh keys.
 - **Scoring strength:** one seed per event on four small events. Do not read the crowd numbers as evidence of accuracy.
 - **Local model quality:** only `qwen2.5:0.5b` was pulled and run; no larger local model (1B–8B) or grammar-constrained local decoding was tested.

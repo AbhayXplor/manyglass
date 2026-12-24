@@ -1,0 +1,2922 @@
+{
+  "name": "Track B: 18 real reaction and backlash cases",
+  "notes": "18 real product launch, pricing and PR cases (9 reversals, 9 kept) from 2011-2025. Binary outcome: did the company reverse, cancel or compensate within 90 days of public backlash? Base rates are uninformative 50/50; sources are listed per event and in docs/research/events-track-b.md. Each event has a counterfactual fork at round 2.",
+  "events": [
+    {
+      "id": "netflix-qwikster-2011",
+      "date": "2011-09-19",
+      "category": "pricing",
+      "outcome": "Yes, it reversed or compensated",
+      "base_rates": [
+        0.5,
+        0.5
+      ],
+      "base_rate_note": "Uninformative 50/50 reference: no reliable pre-event market price was found for this reaction case.",
+      "sources": [
+        "https://www.reuters.com/article/business/netflix-ceo-hastings-ends-qwikster-before-it-starts-idUSTRE7992EB",
+        "https://www.npr.org/sections/thetwo-way/2011/10/10/141209082/netflix-kills-qwikster-price-hike-lives-on"
+      ],
+      "scenario": {
+        "title": "Netflix Qwikster split (19 September 2011)",
+        "seed_text": "On 19 September 2011 Netflix announced it would split its DVD-by-mail service into a separate site called Qwikster, while streaming stayed on Netflix.com. The move followed a July price rise of up to 60% for plans with both DVDs and streaming. Many subscribers posted confused and angry complaints about two sites, two bills and the abandoned red envelope brand. Investors worried about lost subscribers.",
+        "question": "Will Netflix cancel the Qwikster split within 90 days of the backlash?",
+        "options": [
+          "No, it kept the change",
+          "Yes, it reversed or compensated"
+        ],
+        "rounds": 2,
+        "map": {
+          "entities": [
+            {
+              "name": "Netflix",
+              "kind": "organization",
+              "summary": "Company at the centre of the Netflix Qwikster split (19 September 2011) row."
+            },
+            {
+              "name": "Subscribers",
+              "kind": "group",
+              "summary": "A Netflix subscriber who pays for both DVDs and streaming."
+            },
+            {
+              "name": "Qwikster split",
+              "kind": "event",
+              "summary": "Change or product at the centre of the backlash: the Qwikster split and July price rise."
+            },
+            {
+              "name": "Streaming And Home Video press",
+              "kind": "group",
+              "summary": "News outlets and creators covering streaming and home video."
+            }
+          ],
+          "relations": [
+            {
+              "from": "Netflix",
+              "label": "announced",
+              "to": "Qwikster split"
+            },
+            {
+              "from": "Subscribers",
+              "label": "opposes",
+              "to": "Qwikster split"
+            },
+            {
+              "from": "Netflix",
+              "label": "serves",
+              "to": "Subscribers"
+            },
+            {
+              "from": "Subscribers",
+              "label": "pressures",
+              "to": "Netflix"
+            },
+            {
+              "from": "Streaming And Home Video press",
+              "label": "covers",
+              "to": "Netflix"
+            }
+          ]
+        },
+        "agents": [
+          {
+            "name": "Maya",
+            "group": "affected customers",
+            "bio": "A Netflix subscriber who pays for both DVDs and streaming. Angry about the Qwikster split and July price rise; wants Netflix to back down.",
+            "stance": 26,
+            "influence": 52,
+            "activity": 0.9,
+            "follows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "name": "Devon",
+            "group": "affected customers",
+            "bio": "A Netflix subscriber who pays for both DVDs and streaming. Says the Qwikster split and July price rise hurts loyal users and Netflix is ignoring them.",
+            "stance": 36,
+            "influence": 46,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Priya",
+            "group": "industry analysts",
+            "bio": "Analyst covering streaming and home video. Watches trust and pricing; notes Netflix says the split would improve both services.",
+            "stance": 44,
+            "influence": 62,
+            "activity": 0.8,
+            "follows": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Marco",
+            "group": "media",
+            "bio": "Reporter on streaming and home video. Collects angry posts and asks if Netflix will hold its line.",
+            "stance": 56,
+            "influence": 58,
+            "activity": 0.9,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Elena",
+            "group": "loyal customers",
+            "bio": "Long-time Netflix DVDs and streaming user. Worried about the brand, but open to Netflix's side.",
+            "stance": 64,
+            "influence": 44,
+            "activity": 0.75,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "name": "Sam",
+            "group": "general public",
+            "bio": "Sees the row online. No stake in Netflix DVDs and streaming, but thinks Netflix mishandled the Qwikster split and July price rise.",
+            "stance": 74,
+            "influence": 40,
+            "activity": 0.8,
+            "follows": [
+              2,
+              4,
+              0
+            ]
+          }
+        ]
+      },
+      "fork": {
+        "round": 2,
+        "text": "Counterfactual: Netflix rejects the backlash and says the Qwikster split is final.",
+        "source": "Counterfactual announcement",
+        "expected_direction": "toward_first"
+      }
+    },
+    {
+      "id": "xbox-one-drm-2013",
+      "date": "2013-06-12",
+      "category": "product launch",
+      "outcome": "Yes, it reversed or compensated",
+      "base_rates": [
+        0.5,
+        0.5
+      ],
+      "base_rate_note": "Uninformative 50/50 reference: no reliable pre-event market price was found for this reaction case.",
+      "sources": [
+        "https://www.wired.com/2013/06/xbox-one-drm/",
+        "https://www.cnet.com/tech/tech-industry/microsoft-pulls-a-180-reverses-xbox-one-always-on-drm-and-used-games-policy"
+      ],
+      "scenario": {
+        "title": "Xbox One DRM and used-game rules (June 2013)",
+        "seed_text": "On 21 May 2013 Microsoft unveiled the Xbox One. It required an internet check-in every 24 hours, limited used game sales and tied discs to accounts. At E3 in June, rival Sony said the PlayStation 4 would allow used discs and offline play. Gamers filled forums and YouTube with angry reactions, and pre-order polls favoured Sony. Microsoft defended the system as a new way to share games.",
+        "question": "Will Microsoft reverse the Xbox One online check-in and used-game limits within 90 days?",
+        "options": [
+          "No, it kept the change",
+          "Yes, it reversed or compensated"
+        ],
+        "rounds": 2,
+        "map": {
+          "entities": [
+            {
+              "name": "Microsoft",
+              "kind": "organization",
+              "summary": "Company at the centre of the Xbox One DRM and used-game rules (June 2013) row."
+            },
+            {
+              "name": "Xbox gamers",
+              "kind": "group",
+              "summary": "A console gamer who buys and trades disc games."
+            },
+            {
+              "name": "Xbox One DRM rules",
+              "kind": "event",
+              "summary": "Change or product at the centre of the backlash: the daily online check-in and used-game limits."
+            },
+            {
+              "name": "Video Games press",
+              "kind": "group",
+              "summary": "News outlets and creators covering video games."
+            }
+          ],
+          "relations": [
+            {
+              "from": "Microsoft",
+              "label": "announced",
+              "to": "Xbox One DRM rules"
+            },
+            {
+              "from": "Xbox gamers",
+              "label": "opposes",
+              "to": "Xbox One DRM rules"
+            },
+            {
+              "from": "Microsoft",
+              "label": "serves",
+              "to": "Xbox gamers"
+            },
+            {
+              "from": "Xbox gamers",
+              "label": "pressures",
+              "to": "Microsoft"
+            },
+            {
+              "from": "Video Games press",
+              "label": "covers",
+              "to": "Microsoft"
+            }
+          ]
+        },
+        "agents": [
+          {
+            "name": "Marco",
+            "group": "affected customers",
+            "bio": "A console gamer who buys and trades disc games. Angry about the daily online check-in and used-game limits; wants Microsoft to back down.",
+            "stance": 32,
+            "influence": 52,
+            "activity": 0.9,
+            "follows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "name": "Elena",
+            "group": "affected customers",
+            "bio": "A console gamer who buys and trades disc games. Says the daily online check-in and used-game limits hurts loyal users and Microsoft is ignoring them.",
+            "stance": 40,
+            "influence": 46,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Sam",
+            "group": "industry analysts",
+            "bio": "Analyst covering video games. Watches trust and pricing; notes Microsoft says the system would enable new sharing features.",
+            "stance": 45,
+            "influence": 62,
+            "activity": 0.8,
+            "follows": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Nora",
+            "group": "media",
+            "bio": "Reporter on video games. Collects angry posts and asks if Microsoft will hold its line.",
+            "stance": 55,
+            "influence": 58,
+            "activity": 0.9,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Ken",
+            "group": "loyal customers",
+            "bio": "Long-time Xbox One user. Worried about the brand, but open to Microsoft's side.",
+            "stance": 60,
+            "influence": 44,
+            "activity": 0.75,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "name": "Ivy",
+            "group": "general public",
+            "bio": "Sees the row online. No stake in Xbox One, but thinks Microsoft mishandled the daily online check-in and used-game limits.",
+            "stance": 68,
+            "influence": 40,
+            "activity": 0.8,
+            "follows": [
+              2,
+              4,
+              0
+            ]
+          }
+        ]
+      },
+      "fork": {
+        "round": 2,
+        "text": "Counterfactual: Microsoft says the Xbox One DRM rules are final and will not change.",
+        "source": "Counterfactual announcement",
+        "expected_direction": "toward_first"
+      }
+    },
+    {
+      "id": "battlefront2-lootboxes-2017",
+      "date": "2017-11-15",
+      "category": "product launch",
+      "outcome": "Yes, it reversed or compensated",
+      "base_rates": [
+        0.5,
+        0.5
+      ],
+      "base_rate_note": "Uninformative 50/50 reference: no reliable pre-event market price was found for this reaction case.",
+      "sources": [
+        "https://www.wsj.com/articles/electronic-arts-pulls-microtransactions-from-star-wars-battlefront-ii-after-fan-backlash-1510936871",
+        "https://www.theverge.com/2017/11/16/16668234/battlefront-2-loot-boxes-crystal-microtransactions-removed-ea"
+      ],
+      "scenario": {
+        "title": "Star Wars Battlefront II loot boxes (November 2017)",
+        "seed_text": "On 14 November 2017 EA launched Star Wars Battlefront II with loot boxes that held heroes and upgrades. Early players and reviewers said the system pushed players to pay extra and gave spenders an advantage. Angry threads on Reddit and YouTube criticised EA's reply that the goal was a sense of pride and accomplishment. Reviewers and fans called for the microtransactions to be removed before the 17 November launch.",
+        "question": "Will EA remove the Battlefront II loot boxes within 90 days of the backlash?",
+        "options": [
+          "No, it kept the change",
+          "Yes, it reversed or compensated"
+        ],
+        "rounds": 2,
+        "map": {
+          "entities": [
+            {
+              "name": "EA",
+              "kind": "organization",
+              "summary": "Company at the centre of the Star Wars Battlefront II loot boxes (November 2017) row."
+            },
+            {
+              "name": "Battlefront players",
+              "kind": "group",
+              "summary": "A Star Wars fan who pre-ordered the game."
+            },
+            {
+              "name": "Battlefront II loot boxes",
+              "kind": "event",
+              "summary": "Change or product at the centre of the backlash: the loot boxes that held heroes and upgrades."
+            },
+            {
+              "name": "Video Games press",
+              "kind": "group",
+              "summary": "News outlets and creators covering video games."
+            }
+          ],
+          "relations": [
+            {
+              "from": "EA",
+              "label": "announced",
+              "to": "Battlefront II loot boxes"
+            },
+            {
+              "from": "Battlefront players",
+              "label": "opposes",
+              "to": "Battlefront II loot boxes"
+            },
+            {
+              "from": "EA",
+              "label": "serves",
+              "to": "Battlefront players"
+            },
+            {
+              "from": "Battlefront players",
+              "label": "pressures",
+              "to": "EA"
+            },
+            {
+              "from": "Video Games press",
+              "label": "covers",
+              "to": "EA"
+            }
+          ]
+        },
+        "agents": [
+          {
+            "name": "Nora",
+            "group": "affected customers",
+            "bio": "A Star Wars fan who pre-ordered the game. Angry about the loot boxes that held heroes and upgrades; wants EA to back down.",
+            "stance": 22,
+            "influence": 52,
+            "activity": 0.9,
+            "follows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "name": "Ken",
+            "group": "affected customers",
+            "bio": "A Star Wars fan who pre-ordered the game. Says the loot boxes that held heroes and upgrades hurts loyal users and EA is ignoring them.",
+            "stance": 34,
+            "influence": 46,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Ivy",
+            "group": "industry analysts",
+            "bio": "Analyst covering video games. Watches trust and pricing; notes EA says the system offered a sense of pride and accomplishment.",
+            "stance": 48,
+            "influence": 62,
+            "activity": 0.8,
+            "follows": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Raj",
+            "group": "media",
+            "bio": "Reporter on video games. Collects angry posts and asks if EA will hold its line.",
+            "stance": 52,
+            "influence": 58,
+            "activity": 0.9,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Ruth",
+            "group": "loyal customers",
+            "bio": "Long-time Star Wars Battlefront II user. Worried about the brand, but open to EA's side.",
+            "stance": 66,
+            "influence": 44,
+            "activity": 0.75,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "name": "Omar",
+            "group": "general public",
+            "bio": "Sees the row online. No stake in Star Wars Battlefront II, but thinks EA mishandled the loot boxes that held heroes and upgrades.",
+            "stance": 78,
+            "influence": 40,
+            "activity": 0.8,
+            "follows": [
+              2,
+              4,
+              0
+            ]
+          }
+        ]
+      },
+      "fork": {
+        "round": 2,
+        "text": "Counterfactual: EA says Battlefront II loot boxes will stay on sale unchanged.",
+        "source": "Counterfactual announcement",
+        "expected_direction": "toward_first"
+      }
+    },
+    {
+      "id": "fallout76-canvas-bag-2018",
+      "date": "2018-11-28",
+      "category": "PR crisis",
+      "outcome": "Yes, it reversed or compensated",
+      "base_rates": [
+        0.5,
+        0.5
+      ],
+      "base_rate_note": "Uninformative 50/50 reference: no reliable pre-event market price was found for this reaction case.",
+      "sources": [
+        "https://www.polygon.com/2018/11/28/18116518/fallout-76-power-armor-edition-bag-west-tek-bethesda",
+        "https://www.pcgamer.com/bethesda-will-send-proper-canvas-bags-to-fallout-76-power-armor-edition-owners"
+      ],
+      "scenario": {
+        "title": "Fallout 76 canvas bag row (November 2018)",
+        "seed_text": "In November 2018 buyers of the $200 Fallout 76 Power Armor Edition found a nylon bag in the box, though Bethesda advertised a canvas West Tek bag. Customers posted photos and complained. On 28 November Bethesda blamed material shortages and offered 500 Atoms, about $5 of in-game currency. Fans called the offer hollow and demanded the advertised bag or a refund. Consumer reports and gaming sites covered the growing row.",
+        "question": "Will Bethesda send real canvas bags or another real remedy within 90 days of the backlash?",
+        "options": [
+          "No, it kept the change",
+          "Yes, it reversed or compensated"
+        ],
+        "rounds": 2,
+        "map": {
+          "entities": [
+            {
+              "name": "Bethesda",
+              "kind": "organization",
+              "summary": "Company at the centre of the Fallout 76 canvas bag row (November 2018) row."
+            },
+            {
+              "name": "Collector edition buyers",
+              "kind": "group",
+              "summary": "A buyer of the $200 Power Armor Edition."
+            },
+            {
+              "name": "canvas bag row",
+              "kind": "event",
+              "summary": "Change or product at the centre of the backlash: the nylon bag instead of the advertised canvas bag."
+            },
+            {
+              "name": "Video Games press",
+              "kind": "group",
+              "summary": "News outlets and creators covering video games."
+            }
+          ],
+          "relations": [
+            {
+              "from": "Bethesda",
+              "label": "announced",
+              "to": "canvas bag row"
+            },
+            {
+              "from": "Collector edition buyers",
+              "label": "opposes",
+              "to": "canvas bag row"
+            },
+            {
+              "from": "Bethesda",
+              "label": "serves",
+              "to": "Collector edition buyers"
+            },
+            {
+              "from": "Collector edition buyers",
+              "label": "pressures",
+              "to": "Bethesda"
+            },
+            {
+              "from": "Video Games press",
+              "label": "covers",
+              "to": "Bethesda"
+            }
+          ]
+        },
+        "agents": [
+          {
+            "name": "Raj",
+            "group": "affected customers",
+            "bio": "A buyer of the $200 Power Armor Edition. Angry about the nylon bag instead of the advertised canvas bag; wants Bethesda to back down.",
+            "stance": 30,
+            "influence": 52,
+            "activity": 0.9,
+            "follows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "name": "Ruth",
+            "group": "affected customers",
+            "bio": "A buyer of the $200 Power Armor Edition. Says the nylon bag instead of the advertised canvas bag hurts loyal users and Bethesda is ignoring them.",
+            "stance": 38,
+            "influence": 46,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Omar",
+            "group": "industry analysts",
+            "bio": "Analyst covering video games. Watches trust and pricing; notes Bethesda says material shortages forced the switch to nylon.",
+            "stance": 49,
+            "influence": 62,
+            "activity": 0.8,
+            "follows": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Lena",
+            "group": "media",
+            "bio": "Reporter on video games. Collects angry posts and asks if Bethesda will hold its line.",
+            "stance": 51,
+            "influence": 58,
+            "activity": 0.9,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Theo",
+            "group": "loyal customers",
+            "bio": "Long-time Fallout 76 Power Armor Edition user. Worried about the brand, but open to Bethesda's side.",
+            "stance": 61,
+            "influence": 44,
+            "activity": 0.75,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "name": "Hannah",
+            "group": "general public",
+            "bio": "Sees the row online. No stake in Fallout 76 Power Armor Edition, but thinks Bethesda mishandled the nylon bag instead of the advertised canvas bag.",
+            "stance": 71,
+            "influence": 40,
+            "activity": 0.8,
+            "follows": [
+              2,
+              4,
+              0
+            ]
+          }
+        ]
+      },
+      "fork": {
+        "round": 2,
+        "text": "Counterfactual: Bethesda refuses replacement bags and offers no further compensation.",
+        "source": "Counterfactual announcement",
+        "expected_direction": "toward_first"
+      }
+    },
+    {
+      "id": "apple-batterygate-2017",
+      "date": "2017-12-21",
+      "category": "PR crisis",
+      "outcome": "Yes, it reversed or compensated",
+      "base_rates": [
+        0.5,
+        0.5
+      ],
+      "base_rate_note": "Uninformative 50/50 reference: no reliable pre-event market price was found for this reaction case.",
+      "sources": [
+        "https://www.theverge.com/2017/12/28/16827248/apple-iphone-battery-replacement-price-slow-down-apology",
+        "https://www.cnbc.com/2017/12/28/apple-batterygate-letter-full-text.html"
+      ],
+      "scenario": {
+        "title": "Apple iPhone battery slowdown row (December 2017)",
+        "seed_text": "On 20 December 2017 Apple confirmed that iOS slows down older iPhones with ageing batteries to avoid sudden shutdowns. The software change was added earlier without clear notice. Tests showed slower performance on iPhone 6 and 7 models. Users accused Apple of pushing people to buy new phones, and consumer groups and news sites demanded an explanation. Apple first said the feature was only meant to prevent shutdowns.",
+        "question": "Will Apple apologize and offer a real battery remedy within 90 days of the backlash?",
+        "options": [
+          "No, it kept the change",
+          "Yes, it reversed or compensated"
+        ],
+        "rounds": 2,
+        "map": {
+          "entities": [
+            {
+              "name": "Apple",
+              "kind": "organization",
+              "summary": "Company at the centre of the Apple iPhone battery slowdown row (December 2017) row."
+            },
+            {
+              "name": "iPhone users",
+              "kind": "group",
+              "summary": "An iPhone 6 owner whose phone slowed after an update."
+            },
+            {
+              "name": "iPhone slowdown row",
+              "kind": "event",
+              "summary": "Change or product at the centre of the backlash: secret slowdowns on older iPhones."
+            },
+            {
+              "name": "Consumer Electronics press",
+              "kind": "group",
+              "summary": "News outlets and creators covering consumer electronics."
+            }
+          ],
+          "relations": [
+            {
+              "from": "Apple",
+              "label": "announced",
+              "to": "iPhone slowdown row"
+            },
+            {
+              "from": "iPhone users",
+              "label": "opposes",
+              "to": "iPhone slowdown row"
+            },
+            {
+              "from": "Apple",
+              "label": "serves",
+              "to": "iPhone users"
+            },
+            {
+              "from": "iPhone users",
+              "label": "pressures",
+              "to": "Apple"
+            },
+            {
+              "from": "Consumer Electronics press",
+              "label": "covers",
+              "to": "Apple"
+            }
+          ]
+        },
+        "agents": [
+          {
+            "name": "Lena",
+            "group": "affected customers",
+            "bio": "An iPhone 6 owner whose phone slowed after an update. Angry about secret slowdowns on older iPhones; wants Apple to back down.",
+            "stance": 24,
+            "influence": 52,
+            "activity": 0.9,
+            "follows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "name": "Theo",
+            "group": "affected customers",
+            "bio": "An iPhone 6 owner whose phone slowed after an update. Says secret slowdowns on older iPhones hurts loyal users and Apple is ignoring them.",
+            "stance": 42,
+            "influence": 46,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Hannah",
+            "group": "industry analysts",
+            "bio": "Analyst covering consumer electronics. Watches trust and pricing; notes Apple says the feature only prevented sudden shutdowns.",
+            "stance": 43,
+            "influence": 62,
+            "activity": 0.8,
+            "follows": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Aiden",
+            "group": "media",
+            "bio": "Reporter on consumer electronics. Collects angry posts and asks if Apple will hold its line.",
+            "stance": 57,
+            "influence": 58,
+            "activity": 0.9,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Zoe",
+            "group": "loyal customers",
+            "bio": "Long-time iPhone 6 and iPhone 7 user. Worried about the brand, but open to Apple's side.",
+            "stance": 58,
+            "influence": 44,
+            "activity": 0.75,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "name": "Luis",
+            "group": "general public",
+            "bio": "Sees the row online. No stake in iPhone 6 and iPhone 7, but thinks Apple mishandled secret slowdowns on older iPhones.",
+            "stance": 76,
+            "influence": 40,
+            "activity": 0.8,
+            "follows": [
+              2,
+              4,
+              0
+            ]
+          }
+        ]
+      },
+      "fork": {
+        "round": 2,
+        "text": "Counterfactual: Apple rejects criticism and offers no battery discount or remedy.",
+        "source": "Counterfactual announcement",
+        "expected_direction": "toward_first"
+      }
+    },
+    {
+      "id": "rtx4080-unlaunch-2022",
+      "date": "2022-10-10",
+      "category": "product launch",
+      "outcome": "Yes, it reversed or compensated",
+      "base_rates": [
+        0.5,
+        0.5
+      ],
+      "base_rate_note": "Uninformative 50/50 reference: no reliable pre-event market price was found for this reaction case.",
+      "sources": [
+        "https://www.nvidia.com/en-us/geforce/news/12gb-4080-unlaunch/",
+        "https://www.theverge.com/2022/10/14/23404595/nvidia-rtx-408-12gb-unlaunch"
+      ],
+      "scenario": {
+        "title": "Nvidia RTX 4080 naming row (September-October 2022)",
+        "seed_text": "On 20 September 2022 Nvidia announced two GeForce RTX 4080 cards: a 16GB model at $1,199 and a 12GB model at $899. The 12GB card had far fewer cores and a narrower memory bus, yet shared the 4080 name. Gamers and reviewers said the naming and price were misleading. Tech sites compared the gap to older 70-class cards. Nvidia said both cards offered different levels of performance.",
+        "question": "Will Nvidia cancel or rename the RTX 4080 12GB within 90 days of the backlash?",
+        "options": [
+          "No, it kept the change",
+          "Yes, it reversed or compensated"
+        ],
+        "rounds": 2,
+        "map": {
+          "entities": [
+            {
+              "name": "Nvidia",
+              "kind": "organization",
+              "summary": "Company at the centre of the Nvidia RTX 4080 naming row (September-October 2022) row."
+            },
+            {
+              "name": "PC gamers",
+              "kind": "group",
+              "summary": "A PC builder looking at the new 40-series cards."
+            },
+            {
+              "name": "RTX 4080 12GB launch",
+              "kind": "event",
+              "summary": "Change or product at the centre of the backlash: two very different cards with the same RTX 4080 name."
+            },
+            {
+              "name": "Pc Hardware press",
+              "kind": "group",
+              "summary": "News outlets and creators covering PC hardware."
+            }
+          ],
+          "relations": [
+            {
+              "from": "Nvidia",
+              "label": "announced",
+              "to": "RTX 4080 12GB launch"
+            },
+            {
+              "from": "PC gamers",
+              "label": "opposes",
+              "to": "RTX 4080 12GB launch"
+            },
+            {
+              "from": "Nvidia",
+              "label": "serves",
+              "to": "PC gamers"
+            },
+            {
+              "from": "PC gamers",
+              "label": "pressures",
+              "to": "Nvidia"
+            },
+            {
+              "from": "Pc Hardware press",
+              "label": "covers",
+              "to": "Nvidia"
+            }
+          ]
+        },
+        "agents": [
+          {
+            "name": "Aiden",
+            "group": "affected customers",
+            "bio": "A PC builder looking at the new 40-series cards. Angry about two very different cards with the same RTX 4080 name; wants Nvidia to back down.",
+            "stance": 28,
+            "influence": 52,
+            "activity": 0.9,
+            "follows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "name": "Zoe",
+            "group": "affected customers",
+            "bio": "A PC builder looking at the new 40-series cards. Says two very different cards with the same RTX 4080 name hurts loyal users and Nvidia is ignoring them.",
+            "stance": 35,
+            "influence": 46,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Luis",
+            "group": "industry analysts",
+            "bio": "Analyst covering PC hardware. Watches trust and pricing; notes Nvidia says both cards offered different levels of performance.",
+            "stance": 47,
+            "influence": 62,
+            "activity": 0.8,
+            "follows": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Maya",
+            "group": "media",
+            "bio": "Reporter on PC hardware. Collects angry posts and asks if Nvidia will hold its line.",
+            "stance": 53,
+            "influence": 58,
+            "activity": 0.9,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Devon",
+            "group": "loyal customers",
+            "bio": "Long-time GeForce RTX 4080 user. Worried about the brand, but open to Nvidia's side.",
+            "stance": 64,
+            "influence": 44,
+            "activity": 0.75,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "name": "Priya",
+            "group": "general public",
+            "bio": "Sees the row online. No stake in GeForce RTX 4080, but thinks Nvidia mishandled two very different cards with the same RTX 4080 name.",
+            "stance": 73,
+            "influence": 40,
+            "activity": 0.8,
+            "follows": [
+              2,
+              4,
+              0
+            ]
+          }
+        ]
+      },
+      "fork": {
+        "round": 2,
+        "text": "Counterfactual: Nvidia confirms both cards will launch under the RTX 4080 name.",
+        "source": "Counterfactual announcement",
+        "expected_direction": "toward_first"
+      }
+    },
+    {
+      "id": "dnd-ogl-2023",
+      "date": "2023-01-06",
+      "category": "PR crisis",
+      "outcome": "Yes, it reversed or compensated",
+      "base_rates": [
+        0.5,
+        0.5
+      ],
+      "base_rate_note": "Uninformative 50/50 reference: no reliable pre-event market price was found for this reaction case.",
+      "sources": [
+        "https://www.dndbeyond.com/posts/1439-ogl-1-0a-creative-commons",
+        "https://www.npr.org/2023/02/04/1154247737/fans-said-the-future-of-dungeons-dragons-was-at-risk-so-they-went-to-battle"
+      ],
+      "scenario": {
+        "title": "Dungeons & Dragons OGL 1.1 backlash (January 2023)",
+        "seed_text": "On 5 January 2023 a draft of a new Dungeons & Dragons Open Game License leaked. It would let Wizards of the Coast revoke the long-used OGL 1.0a, require reporting and charge royalties to top third-party publishers. Creators said it would wreck small studios and the living community. Fans signed an open letter and cancelled D&D Beyond subscriptions. Wizards first stayed silent, then apologized and promised a revised draft.",
+        "question": "Will Wizards of the Coast leave OGL 1.0a unchanged within 90 days of the backlash?",
+        "options": [
+          "No, it kept the change",
+          "Yes, it reversed or compensated"
+        ],
+        "rounds": 2,
+        "map": {
+          "entities": [
+            {
+              "name": "Wizards of the Coast",
+              "kind": "organization",
+              "summary": "Company at the centre of the Dungeons & Dragons OGL 1.1 backlash (January 2023) row."
+            },
+            {
+              "name": "Creators and players",
+              "kind": "group",
+              "summary": "A small D&D adventure publisher."
+            },
+            {
+              "name": "OGL 1.1 changes",
+              "kind": "event",
+              "summary": "Change or product at the centre of the backlash: the OGL 1.1 royalties and loss of OGL 1.0a."
+            },
+            {
+              "name": "Tabletop Games press",
+              "kind": "group",
+              "summary": "News outlets and creators covering tabletop games."
+            }
+          ],
+          "relations": [
+            {
+              "from": "Wizards of the Coast",
+              "label": "announced",
+              "to": "OGL 1.1 changes"
+            },
+            {
+              "from": "Creators and players",
+              "label": "opposes",
+              "to": "OGL 1.1 changes"
+            },
+            {
+              "from": "Wizards of the Coast",
+              "label": "serves",
+              "to": "Creators and players"
+            },
+            {
+              "from": "Creators and players",
+              "label": "pressures",
+              "to": "Wizards of the Coast"
+            },
+            {
+              "from": "Tabletop Games press",
+              "label": "covers",
+              "to": "Wizards of the Coast"
+            }
+          ]
+        },
+        "agents": [
+          {
+            "name": "Maya",
+            "group": "affected customers",
+            "bio": "A small D&D adventure publisher. Angry about the OGL 1.1 royalties and loss of OGL 1.0a; wants Wizards of the Coast to back down.",
+            "stance": 26,
+            "influence": 52,
+            "activity": 0.9,
+            "follows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "name": "Devon",
+            "group": "affected customers",
+            "bio": "A small D&D adventure publisher. Says the OGL 1.1 royalties and loss of OGL 1.0a hurts loyal users and Wizards of the Coast is ignoring them.",
+            "stance": 36,
+            "influence": 46,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Priya",
+            "group": "industry analysts",
+            "bio": "Analyst covering tabletop games. Watches trust and pricing; notes Wizards of the Coast says a new license would protect the community.",
+            "stance": 44,
+            "influence": 62,
+            "activity": 0.8,
+            "follows": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Marco",
+            "group": "media",
+            "bio": "Reporter on tabletop games. Collects angry posts and asks if Wizards of the Coast will hold its line.",
+            "stance": 56,
+            "influence": 58,
+            "activity": 0.9,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Elena",
+            "group": "loyal customers",
+            "bio": "Long-time D&D Open Game License user. Worried about the brand, but open to Wizards of the Coast's side.",
+            "stance": 64,
+            "influence": 44,
+            "activity": 0.75,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "name": "Sam",
+            "group": "general public",
+            "bio": "Sees the row online. No stake in D&D Open Game License, but thinks Wizards of the Coast mishandled the OGL 1.1 royalties and loss of OGL 1.0a.",
+            "stance": 74,
+            "influence": 40,
+            "activity": 0.8,
+            "follows": [
+              2,
+              4,
+              0
+            ]
+          }
+        ]
+      },
+      "fork": {
+        "round": 2,
+        "text": "Counterfactual: Wizards says OGL 1.0a will be revoked and royalties will apply.",
+        "source": "Counterfactual announcement",
+        "expected_direction": "toward_first"
+      }
+    },
+    {
+      "id": "unity-runtime-fee-2023",
+      "date": "2023-09-13",
+      "category": "pricing",
+      "outcome": "Yes, it reversed or compensated",
+      "base_rates": [
+        0.5,
+        0.5
+      ],
+      "base_rate_note": "Uninformative 50/50 reference: no reliable pre-event market price was found for this reaction case.",
+      "sources": [
+        "https://unity.com/blog/an-open-letter-to-our-community",
+        "https://www.reuters.com/technology/unity-software-rolls-back-parts-new-pricing-policy-after-backlash-2023-09-22"
+      ],
+      "scenario": {
+        "title": "Unity Runtime Fee backlash (September 2023)",
+        "seed_text": "On 12 September 2023 Unity announced a Runtime Fee for games built with its engine, charged per new install after revenue and install thresholds. Developers said install counts are unreliable and fees could hit free or pirated copies. Studios and unions spoke of boycotts, and Unity's share price fell. Unity defended the fee as a fair share for successful games, then said it would clarify the rules.",
+        "question": "Will Unity cancel or roll back the Runtime Fee within 90 days of the backlash?",
+        "options": [
+          "No, it kept the change",
+          "Yes, it reversed or compensated"
+        ],
+        "rounds": 2,
+        "map": {
+          "entities": [
+            {
+              "name": "Unity",
+              "kind": "organization",
+              "summary": "Company at the centre of the Unity Runtime Fee backlash (September 2023) row."
+            },
+            {
+              "name": "Game developers",
+              "kind": "group",
+              "summary": "An indie developer who ships games on Unity."
+            },
+            {
+              "name": "Runtime Fee",
+              "kind": "event",
+              "summary": "Change or product at the centre of the backlash: a per-install fee on games after revenue thresholds."
+            },
+            {
+              "name": "Game Development Tools press",
+              "kind": "group",
+              "summary": "News outlets and creators covering game development tools."
+            }
+          ],
+          "relations": [
+            {
+              "from": "Unity",
+              "label": "announced",
+              "to": "Runtime Fee"
+            },
+            {
+              "from": "Game developers",
+              "label": "opposes",
+              "to": "Runtime Fee"
+            },
+            {
+              "from": "Unity",
+              "label": "serves",
+              "to": "Game developers"
+            },
+            {
+              "from": "Game developers",
+              "label": "pressures",
+              "to": "Unity"
+            },
+            {
+              "from": "Game Development Tools press",
+              "label": "covers",
+              "to": "Unity"
+            }
+          ]
+        },
+        "agents": [
+          {
+            "name": "Marco",
+            "group": "affected customers",
+            "bio": "An indie developer who ships games on Unity. Angry about a per-install fee on games after revenue thresholds; wants Unity to back down.",
+            "stance": 32,
+            "influence": 52,
+            "activity": 0.9,
+            "follows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "name": "Elena",
+            "group": "affected customers",
+            "bio": "An indie developer who ships games on Unity. Says a per-install fee on games after revenue thresholds hurts loyal users and Unity is ignoring them.",
+            "stance": 40,
+            "influence": 46,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Sam",
+            "group": "industry analysts",
+            "bio": "Analyst covering game development tools. Watches trust and pricing; notes Unity says the fee was a fair share for successful games.",
+            "stance": 45,
+            "influence": 62,
+            "activity": 0.8,
+            "follows": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Nora",
+            "group": "media",
+            "bio": "Reporter on game development tools. Collects angry posts and asks if Unity will hold its line.",
+            "stance": 55,
+            "influence": 58,
+            "activity": 0.9,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Ken",
+            "group": "loyal customers",
+            "bio": "Long-time Unity game engine user. Worried about the brand, but open to Unity's side.",
+            "stance": 60,
+            "influence": 44,
+            "activity": 0.75,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "name": "Ivy",
+            "group": "general public",
+            "bio": "Sees the row online. No stake in Unity game engine, but thinks Unity mishandled a per-install fee on games after revenue thresholds.",
+            "stance": 68,
+            "influence": 40,
+            "activity": 0.8,
+            "follows": [
+              2,
+              4,
+              0
+            ]
+          }
+        ]
+      },
+      "fork": {
+        "round": 2,
+        "text": "Counterfactual: Unity says the Runtime Fee will apply unchanged to all new installs.",
+        "source": "Counterfactual announcement",
+        "expected_direction": "toward_first"
+      }
+    },
+    {
+      "id": "helldivers2-psn-2024",
+      "date": "2024-05-04",
+      "category": "PR crisis",
+      "outcome": "Yes, it reversed or compensated",
+      "base_rates": [
+        0.5,
+        0.5
+      ],
+      "base_rate_note": "Uninformative 50/50 reference: no reliable pre-event market price was found for this reaction case.",
+      "sources": [
+        "https://steamcommunity.com/games/553850/announcements/detail/4196868529806518742",
+        "https://www.theverge.com/24150327/sony-helldivers-2-review-bombing-psn-login"
+      ],
+      "scenario": {
+        "title": "Helldivers 2 PSN linking backlash (May 2024)",
+        "seed_text": "On 3 May 2024 Sony said Steam players of Helldivers 2 would soon need to link a PlayStation Network account, with new players from 6 May and existing players by 4 June. PSN is unavailable in many countries, and players feared losing access to a game they bought. Within a day fans review-bombed the game, and it was pulled from sale in over 150 countries. Arrowhead's CEO had earlier raised concerns about the plan.",
+        "question": "Will Sony drop the mandatory PSN link for Helldivers 2 within 90 days of the backlash?",
+        "options": [
+          "No, it kept the change",
+          "Yes, it reversed or compensated"
+        ],
+        "rounds": 2,
+        "map": {
+          "entities": [
+            {
+              "name": "Sony",
+              "kind": "organization",
+              "summary": "Company at the centre of the Helldivers 2 PSN linking backlash (May 2024) row."
+            },
+            {
+              "name": "Helldivers players",
+              "kind": "group",
+              "summary": "A Steam player in a country without PlayStation Network."
+            },
+            {
+              "name": "PSN linking rule",
+              "kind": "event",
+              "summary": "Change or product at the centre of the backlash: mandatory PSN account linking for a bought game."
+            },
+            {
+              "name": "Video Games press",
+              "kind": "group",
+              "summary": "News outlets and creators covering video games."
+            }
+          ],
+          "relations": [
+            {
+              "from": "Sony",
+              "label": "announced",
+              "to": "PSN linking rule"
+            },
+            {
+              "from": "Helldivers players",
+              "label": "opposes",
+              "to": "PSN linking rule"
+            },
+            {
+              "from": "Sony",
+              "label": "serves",
+              "to": "Helldivers players"
+            },
+            {
+              "from": "Helldivers players",
+              "label": "pressures",
+              "to": "Sony"
+            },
+            {
+              "from": "Video Games press",
+              "label": "covers",
+              "to": "Sony"
+            }
+          ]
+        },
+        "agents": [
+          {
+            "name": "Nora",
+            "group": "affected customers",
+            "bio": "A Steam player in a country without PlayStation Network. Angry about mandatory PSN account linking for a bought game; wants Sony to back down.",
+            "stance": 22,
+            "influence": 52,
+            "activity": 0.9,
+            "follows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "name": "Ken",
+            "group": "affected customers",
+            "bio": "A Steam player in a country without PlayStation Network. Says mandatory PSN account linking for a bought game hurts loyal users and Sony is ignoring them.",
+            "stance": 34,
+            "influence": 46,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Ivy",
+            "group": "industry analysts",
+            "bio": "Analyst covering video games. Watches trust and pricing; notes Sony says linking was always planned to help moderation.",
+            "stance": 48,
+            "influence": 62,
+            "activity": 0.8,
+            "follows": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Raj",
+            "group": "media",
+            "bio": "Reporter on video games. Collects angry posts and asks if Sony will hold its line.",
+            "stance": 52,
+            "influence": 58,
+            "activity": 0.9,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Ruth",
+            "group": "loyal customers",
+            "bio": "Long-time Helldivers 2 on Steam user. Worried about the brand, but open to Sony's side.",
+            "stance": 66,
+            "influence": 44,
+            "activity": 0.75,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "name": "Omar",
+            "group": "general public",
+            "bio": "Sees the row online. No stake in Helldivers 2 on Steam, but thinks Sony mishandled mandatory PSN account linking for a bought game.",
+            "stance": 78,
+            "influence": 40,
+            "activity": 0.8,
+            "follows": [
+              2,
+              4,
+              0
+            ]
+          }
+        ]
+      },
+      "fork": {
+        "round": 2,
+        "text": "Counterfactual: Sony confirms Steam players must link a PSN account to keep playing.",
+        "source": "Counterfactual announcement",
+        "expected_direction": "toward_first"
+      }
+    },
+    {
+      "id": "netflix-password-sharing-2023",
+      "date": "2023-05-24",
+      "category": "pricing",
+      "outcome": "No, it kept the change",
+      "base_rates": [
+        0.5,
+        0.5
+      ],
+      "base_rate_note": "Uninformative 50/50 reference: no reliable pre-event market price was found for this reaction case.",
+      "sources": [
+        "https://www.reuters.com/business/media-telecom/netflix-updates-policy-user-account-sharing-2023-05-23",
+        "https://www.sec.gov/Archives/edgar/data/1065280/000106528023000197/ex991_q223.htm"
+      ],
+      "scenario": {
+        "title": "Netflix password-sharing crackdown (May 2023)",
+        "seed_text": "On 23 May 2023 Netflix began emailing US members and 100+ other countries that accounts should be used in one household only. Extra members cost $8 a month in the US. The plan followed a year of tests and warnings about password sharing. Some users said they would cancel, and consumer groups criticised the limits. Netflix said the change would let it invest in shows while keeping prices low for the new ad plan.",
+        "question": "Will Netflix reverse or pause its password-sharing crackdown within 90 days of the backlash?",
+        "options": [
+          "No, it kept the change",
+          "Yes, it reversed or compensated"
+        ],
+        "rounds": 2,
+        "map": {
+          "entities": [
+            {
+              "name": "Netflix",
+              "kind": "organization",
+              "summary": "Company at the centre of the Netflix password-sharing crackdown (May 2023) row."
+            },
+            {
+              "name": "Subscribers",
+              "kind": "group",
+              "summary": "A streaming fan who shares an account with family."
+            },
+            {
+              "name": "password-sharing crackdown",
+              "kind": "event",
+              "summary": "Change or product at the centre of the backlash: the household limit and $8 extra-member fee."
+            },
+            {
+              "name": "Streaming And Home Video press",
+              "kind": "group",
+              "summary": "News outlets and creators covering streaming and home video."
+            }
+          ],
+          "relations": [
+            {
+              "from": "Netflix",
+              "label": "announced",
+              "to": "password-sharing crackdown"
+            },
+            {
+              "from": "Subscribers",
+              "label": "opposes",
+              "to": "password-sharing crackdown"
+            },
+            {
+              "from": "Netflix",
+              "label": "serves",
+              "to": "Subscribers"
+            },
+            {
+              "from": "Subscribers",
+              "label": "pressures",
+              "to": "Netflix"
+            },
+            {
+              "from": "Streaming And Home Video press",
+              "label": "covers",
+              "to": "Netflix"
+            }
+          ]
+        },
+        "agents": [
+          {
+            "name": "Raj",
+            "group": "affected customers",
+            "bio": "A streaming fan who shares an account with family. Angry about the household limit and $8 extra-member fee; wants Netflix to back down.",
+            "stance": 30,
+            "influence": 52,
+            "activity": 0.9,
+            "follows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "name": "Ruth",
+            "group": "affected customers",
+            "bio": "A streaming fan who shares an account with family. Says the household limit and $8 extra-member fee hurts loyal users and Netflix is ignoring them.",
+            "stance": 38,
+            "influence": 46,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Omar",
+            "group": "industry analysts",
+            "bio": "Analyst covering streaming and home video. Watches trust and pricing; notes Netflix says the change would fund more shows and keep prices low.",
+            "stance": 49,
+            "influence": 62,
+            "activity": 0.8,
+            "follows": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Lena",
+            "group": "media",
+            "bio": "Reporter on streaming and home video. Collects angry posts and asks if Netflix will hold its line.",
+            "stance": 51,
+            "influence": 58,
+            "activity": 0.9,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Theo",
+            "group": "loyal customers",
+            "bio": "Long-time Netflix streaming user. Worried about the brand, but open to Netflix's side.",
+            "stance": 61,
+            "influence": 44,
+            "activity": 0.75,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "name": "Hannah",
+            "group": "general public",
+            "bio": "Sees the row online. No stake in Netflix streaming, but thinks Netflix mishandled the household limit and $8 extra-member fee.",
+            "stance": 71,
+            "influence": 40,
+            "activity": 0.8,
+            "follows": [
+              2,
+              4,
+              0
+            ]
+          }
+        ]
+      },
+      "fork": {
+        "round": 2,
+        "text": "Counterfactual: Netflix apologizes and fully reverses the password-sharing crackdown.",
+        "source": "Counterfactual announcement",
+        "expected_direction": "toward_second"
+      }
+    },
+    {
+      "id": "whatsapp-privacy-2021",
+      "date": "2021-01-06",
+      "category": "PR crisis",
+      "outcome": "No, it kept the change",
+      "base_rates": [
+        0.5,
+        0.5
+      ],
+      "base_rate_note": "Uninformative 50/50 reference: no reliable pre-event market price was found for this reaction case.",
+      "sources": [
+        "https://www.theverge.com/2021/1/15/22233257/whatsapp-privacy-policy-update-delayed-three-months",
+        "https://www.reuters.com/technology/whatsapp-move-ahead-with-privacy-update-despite-backlash-2021-02-19"
+      ],
+      "scenario": {
+        "title": "WhatsApp privacy policy backlash (January 2021)",
+        "seed_text": "In early January 2021 WhatsApp began showing a privacy policy update that takes effect on 8 February. It covers messaging businesses and data sharing with Facebook. Screenshots and misread posts spread online, and users feared WhatsApp would share chats with Facebook. Millions moved to Telegram and Signal, and regulators in Turkey and Europe opened reviews. WhatsApp said personal chats stay end-to-end encrypted and the policy does not expand data sharing.",
+        "question": "Will WhatsApp cancel or rewrite its privacy policy update within 90 days of the backlash?",
+        "options": [
+          "No, it kept the change",
+          "Yes, it reversed or compensated"
+        ],
+        "rounds": 2,
+        "map": {
+          "entities": [
+            {
+              "name": "WhatsApp",
+              "kind": "organization",
+              "summary": "Company at the centre of the WhatsApp privacy policy backlash (January 2021) row."
+            },
+            {
+              "name": "WhatsApp users",
+              "kind": "group",
+              "summary": "A WhatsApp user worried about Facebook data sharing."
+            },
+            {
+              "name": "privacy policy update",
+              "kind": "event",
+              "summary": "Change or product at the centre of the backlash: the January privacy policy update."
+            },
+            {
+              "name": "Messaging Apps press",
+              "kind": "group",
+              "summary": "News outlets and creators covering messaging apps."
+            }
+          ],
+          "relations": [
+            {
+              "from": "WhatsApp",
+              "label": "announced",
+              "to": "privacy policy update"
+            },
+            {
+              "from": "WhatsApp users",
+              "label": "opposes",
+              "to": "privacy policy update"
+            },
+            {
+              "from": "WhatsApp",
+              "label": "serves",
+              "to": "WhatsApp users"
+            },
+            {
+              "from": "WhatsApp users",
+              "label": "pressures",
+              "to": "WhatsApp"
+            },
+            {
+              "from": "Messaging Apps press",
+              "label": "covers",
+              "to": "WhatsApp"
+            }
+          ]
+        },
+        "agents": [
+          {
+            "name": "Lena",
+            "group": "affected customers",
+            "bio": "A WhatsApp user worried about Facebook data sharing. Angry about the January privacy policy update; wants WhatsApp to back down.",
+            "stance": 24,
+            "influence": 52,
+            "activity": 0.9,
+            "follows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "name": "Theo",
+            "group": "affected customers",
+            "bio": "A WhatsApp user worried about Facebook data sharing. Says the January privacy policy update hurts loyal users and WhatsApp is ignoring them.",
+            "stance": 42,
+            "influence": 46,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Hannah",
+            "group": "industry analysts",
+            "bio": "Analyst covering messaging apps. Watches trust and pricing; notes WhatsApp says personal chats stay encrypted and data sharing does not expand.",
+            "stance": 43,
+            "influence": 62,
+            "activity": 0.8,
+            "follows": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Aiden",
+            "group": "media",
+            "bio": "Reporter on messaging apps. Collects angry posts and asks if WhatsApp will hold its line.",
+            "stance": 57,
+            "influence": 58,
+            "activity": 0.9,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Zoe",
+            "group": "loyal customers",
+            "bio": "Long-time WhatsApp messaging user. Worried about the brand, but open to WhatsApp's side.",
+            "stance": 58,
+            "influence": 44,
+            "activity": 0.75,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "name": "Luis",
+            "group": "general public",
+            "bio": "Sees the row online. No stake in WhatsApp messaging, but thinks WhatsApp mishandled the January privacy policy update.",
+            "stance": 76,
+            "influence": 40,
+            "activity": 0.8,
+            "follows": [
+              2,
+              4,
+              0
+            ]
+          }
+        ]
+      },
+      "fork": {
+        "round": 2,
+        "text": "Counterfactual: WhatsApp apologizes and fully reverses the privacy policy update.",
+        "source": "Counterfactual announcement",
+        "expected_direction": "toward_second"
+      }
+    },
+    {
+      "id": "spotify-rogan-2022",
+      "date": "2022-01-31",
+      "category": "PR crisis",
+      "outcome": "No, it kept the change",
+      "base_rates": [
+        0.5,
+        0.5
+      ],
+      "base_rate_note": "Uninformative 50/50 reference: no reliable pre-event market price was found for this reaction case.",
+      "sources": [
+        "https://www.nytimes.com/2022/01/30/arts/music/spotify-joe-rogan-ceo.html",
+        "https://www.reuters.com/world/us/spotify-ceo-condemns-rogan-over-racial-slurs-wont-silence-him-2022-02-07"
+      ],
+      "scenario": {
+        "title": "Spotify and Joe Rogan backlash (January-February 2022)",
+        "seed_text": "In January 2022 musicians and doctors criticised Spotify for hosting Joe Rogan's podcast, including episodes with COVID-19 misinformation. Neil Young and Joni Mitchell pulled their music from Spotify. On 30 January CEO Daniel Ek apologised to staff and said Spotify would add content advisories for COVID-19 discussions. Critics demanded the show be removed and the $100m exclusive deal ended. Spotify said Rogan's show did not meet its threshold for removal.",
+        "question": "Will Spotify end the Joe Rogan deal or remove his show within 90 days of the backlash?",
+        "options": [
+          "No, it kept the change",
+          "Yes, it reversed or compensated"
+        ],
+        "rounds": 2,
+        "map": {
+          "entities": [
+            {
+              "name": "Spotify",
+              "kind": "organization",
+              "summary": "Company at the centre of the Spotify and Joe Rogan backlash (January-February 2022) row."
+            },
+            {
+              "name": "Artists and listeners",
+              "kind": "group",
+              "summary": "A musician critical of COVID misinformation on Spotify."
+            },
+            {
+              "name": "Joe Rogan deal",
+              "kind": "event",
+              "summary": "Change or product at the centre of the backlash: the $100m Joe Rogan deal."
+            },
+            {
+              "name": "Audio Streaming press",
+              "kind": "group",
+              "summary": "News outlets and creators covering audio streaming."
+            }
+          ],
+          "relations": [
+            {
+              "from": "Spotify",
+              "label": "announced",
+              "to": "Joe Rogan deal"
+            },
+            {
+              "from": "Artists and listeners",
+              "label": "opposes",
+              "to": "Joe Rogan deal"
+            },
+            {
+              "from": "Spotify",
+              "label": "serves",
+              "to": "Artists and listeners"
+            },
+            {
+              "from": "Artists and listeners",
+              "label": "pressures",
+              "to": "Spotify"
+            },
+            {
+              "from": "Audio Streaming press",
+              "label": "covers",
+              "to": "Spotify"
+            }
+          ]
+        },
+        "agents": [
+          {
+            "name": "Aiden",
+            "group": "affected customers",
+            "bio": "A musician critical of COVID misinformation on Spotify. Angry about the $100m Joe Rogan deal; wants Spotify to back down.",
+            "stance": 28,
+            "influence": 52,
+            "activity": 0.9,
+            "follows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "name": "Zoe",
+            "group": "affected customers",
+            "bio": "A musician critical of COVID misinformation on Spotify. Says the $100m Joe Rogan deal hurts loyal users and Spotify is ignoring them.",
+            "stance": 35,
+            "influence": 46,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Luis",
+            "group": "industry analysts",
+            "bio": "Analyst covering audio streaming. Watches trust and pricing; notes Spotify says the show did not meet its removal threshold.",
+            "stance": 47,
+            "influence": 62,
+            "activity": 0.8,
+            "follows": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Maya",
+            "group": "media",
+            "bio": "Reporter on audio streaming. Collects angry posts and asks if Spotify will hold its line.",
+            "stance": 53,
+            "influence": 58,
+            "activity": 0.9,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Devon",
+            "group": "loyal customers",
+            "bio": "Long-time The Joe Rogan Experience user. Worried about the brand, but open to Spotify's side.",
+            "stance": 64,
+            "influence": 44,
+            "activity": 0.75,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "name": "Priya",
+            "group": "general public",
+            "bio": "Sees the row online. No stake in The Joe Rogan Experience, but thinks Spotify mishandled the $100m Joe Rogan deal.",
+            "stance": 73,
+            "influence": 40,
+            "activity": 0.8,
+            "follows": [
+              2,
+              4,
+              0
+            ]
+          }
+        ]
+      },
+      "fork": {
+        "round": 2,
+        "text": "Counterfactual: Spotify apologizes and announces it is ending the Joe Rogan deal.",
+        "source": "Counterfactual announcement",
+        "expected_direction": "toward_second"
+      }
+    },
+    {
+      "id": "reddit-api-2023",
+      "date": "2023-04-19",
+      "category": "pricing",
+      "outcome": "No, it kept the change",
+      "base_rates": [
+        0.5,
+        0.5
+      ],
+      "base_rate_note": "Uninformative 50/50 reference: no reliable pre-event market price was found for this reaction case.",
+      "sources": [
+        "https://techcrunch.com/2023/04/18/reddit-will-begin-charging-for-access-to-its-api",
+        "https://www.npr.org/2023/06/15/1182457366/reddit-ceo-steve-huffman-its-time-we-grow-up-and-behave-like-an-adult-company"
+      ],
+      "scenario": {
+        "title": "Reddit API pricing backlash (April-June 2023)",
+        "seed_text": "On 18 April 2023 Reddit said it would start charging for high-volume API access, with new terms from 19 June and pricing from 1 July. Popular third-party apps such as Apollo said the quoted fees were far beyond what they could pay. In June, thousands of subreddits went private for 48 hours and users flooded moderators with support. Reddit said the price was based on real costs and that most apps would stay free.",
+        "question": "Will Reddit cancel or greatly lower its API pricing within 90 days of the backlash?",
+        "options": [
+          "No, it kept the change",
+          "Yes, it reversed or compensated"
+        ],
+        "rounds": 2,
+        "map": {
+          "entities": [
+            {
+              "name": "Reddit",
+              "kind": "organization",
+              "summary": "Company at the centre of the Reddit API pricing backlash (April-June 2023) row."
+            },
+            {
+              "name": "Moderators and app developers",
+              "kind": "group",
+              "summary": "A third-party app developer facing a large API bill."
+            },
+            {
+              "name": "API pricing plan",
+              "kind": "event",
+              "summary": "Change or product at the centre of the backlash: new API prices that could kill popular apps."
+            },
+            {
+              "name": "Social Media press",
+              "kind": "group",
+              "summary": "News outlets and creators covering social media."
+            }
+          ],
+          "relations": [
+            {
+              "from": "Reddit",
+              "label": "announced",
+              "to": "API pricing plan"
+            },
+            {
+              "from": "Moderators and app developers",
+              "label": "opposes",
+              "to": "API pricing plan"
+            },
+            {
+              "from": "Reddit",
+              "label": "serves",
+              "to": "Moderators and app developers"
+            },
+            {
+              "from": "Moderators and app developers",
+              "label": "pressures",
+              "to": "Reddit"
+            },
+            {
+              "from": "Social Media press",
+              "label": "covers",
+              "to": "Reddit"
+            }
+          ]
+        },
+        "agents": [
+          {
+            "name": "Maya",
+            "group": "affected customers",
+            "bio": "A third-party app developer facing a large API bill. Angry about new API prices that could kill popular apps; wants Reddit to back down.",
+            "stance": 26,
+            "influence": 52,
+            "activity": 0.9,
+            "follows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "name": "Devon",
+            "group": "affected customers",
+            "bio": "A third-party app developer facing a large API bill. Says new API prices that could kill popular apps hurts loyal users and Reddit is ignoring them.",
+            "stance": 36,
+            "influence": 46,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Priya",
+            "group": "industry analysts",
+            "bio": "Analyst covering social media. Watches trust and pricing; notes Reddit says the price reflects real costs and most apps stay free.",
+            "stance": 44,
+            "influence": 62,
+            "activity": 0.8,
+            "follows": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Marco",
+            "group": "media",
+            "bio": "Reporter on social media. Collects angry posts and asks if Reddit will hold its line.",
+            "stance": 56,
+            "influence": 58,
+            "activity": 0.9,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Elena",
+            "group": "loyal customers",
+            "bio": "Long-time Reddit API user. Worried about the brand, but open to Reddit's side.",
+            "stance": 64,
+            "influence": 44,
+            "activity": 0.75,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "name": "Sam",
+            "group": "general public",
+            "bio": "Sees the row online. No stake in Reddit API, but thinks Reddit mishandled new API prices that could kill popular apps.",
+            "stance": 74,
+            "influence": 40,
+            "activity": 0.8,
+            "follows": [
+              2,
+              4,
+              0
+            ]
+          }
+        ]
+      },
+      "fork": {
+        "round": 2,
+        "text": "Counterfactual: Reddit apologizes and fully reverses the API pricing plan.",
+        "source": "Counterfactual announcement",
+        "expected_direction": "toward_second"
+      }
+    },
+    {
+      "id": "psplus-price-2023",
+      "date": "2023-08-30",
+      "category": "pricing",
+      "outcome": "No, it kept the change",
+      "base_rates": [
+        0.5,
+        0.5
+      ],
+      "base_rate_note": "Uninformative 50/50 reference: no reliable pre-event market price was found for this reaction case.",
+      "sources": [
+        "https://blog.playstation.com/2023/08/30/playstation-plus-monthly-games-for-september-saints-row-black-desert-traveler-edition-generation-zero",
+        "https://www.theverge.com/2023/8/30/23852353/playstation-plus-prices-increase-essential-extra-premium"
+      ],
+      "scenario": {
+        "title": "PlayStation Plus price rise (August 2023)",
+        "seed_text": "On 30 August 2023 Sony quietly announced a global price rise for 12-month PlayStation Plus plans, starting 6 September. Essential rose from $59.99 to $79.99, Extra from $99.99 to $134.99 and Premium from $119.99 to $159.99. Existing yearly members kept old prices until renewal after 6 November. Players said the increases were too steep for the extra value. Sony said the higher price would fund more games and benefits.",
+        "question": "Will Sony reverse the PlayStation Plus price rise within 90 days of the backlash?",
+        "options": [
+          "No, it kept the change",
+          "Yes, it reversed or compensated"
+        ],
+        "rounds": 2,
+        "map": {
+          "entities": [
+            {
+              "name": "Sony",
+              "kind": "organization",
+              "summary": "Company at the centre of the PlayStation Plus price rise (August 2023) row."
+            },
+            {
+              "name": "PlayStation players",
+              "kind": "group",
+              "summary": "A yearly PlayStation Plus member."
+            },
+            {
+              "name": "PlayStation Plus price rise",
+              "kind": "event",
+              "summary": "Change or product at the centre of the backlash: the global price rise of up to $40 a year."
+            },
+            {
+              "name": "Video Games press",
+              "kind": "group",
+              "summary": "News outlets and creators covering video games."
+            }
+          ],
+          "relations": [
+            {
+              "from": "Sony",
+              "label": "announced",
+              "to": "PlayStation Plus price rise"
+            },
+            {
+              "from": "PlayStation players",
+              "label": "opposes",
+              "to": "PlayStation Plus price rise"
+            },
+            {
+              "from": "Sony",
+              "label": "serves",
+              "to": "PlayStation players"
+            },
+            {
+              "from": "PlayStation players",
+              "label": "pressures",
+              "to": "Sony"
+            },
+            {
+              "from": "Video Games press",
+              "label": "covers",
+              "to": "Sony"
+            }
+          ]
+        },
+        "agents": [
+          {
+            "name": "Marco",
+            "group": "affected customers",
+            "bio": "A yearly PlayStation Plus member. Angry about the global price rise of up to $40 a year; wants Sony to back down.",
+            "stance": 32,
+            "influence": 52,
+            "activity": 0.9,
+            "follows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "name": "Elena",
+            "group": "affected customers",
+            "bio": "A yearly PlayStation Plus member. Says the global price rise of up to $40 a year hurts loyal users and Sony is ignoring them.",
+            "stance": 40,
+            "influence": 46,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Sam",
+            "group": "industry analysts",
+            "bio": "Analyst covering video games. Watches trust and pricing; notes Sony says the higher price would fund more games and benefits.",
+            "stance": 45,
+            "influence": 62,
+            "activity": 0.8,
+            "follows": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Nora",
+            "group": "media",
+            "bio": "Reporter on video games. Collects angry posts and asks if Sony will hold its line.",
+            "stance": 55,
+            "influence": 58,
+            "activity": 0.9,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Ken",
+            "group": "loyal customers",
+            "bio": "Long-time PlayStation Plus user. Worried about the brand, but open to Sony's side.",
+            "stance": 60,
+            "influence": 44,
+            "activity": 0.75,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "name": "Ivy",
+            "group": "general public",
+            "bio": "Sees the row online. No stake in PlayStation Plus, but thinks Sony mishandled the global price rise of up to $40 a year.",
+            "stance": 68,
+            "influence": 40,
+            "activity": 0.8,
+            "follows": [
+              2,
+              4,
+              0
+            ]
+          }
+        ]
+      },
+      "fork": {
+        "round": 2,
+        "text": "Counterfactual: Sony apologizes and fully reverses the PlayStation Plus price rise.",
+        "source": "Counterfactual announcement",
+        "expected_direction": "toward_second"
+      }
+    },
+    {
+      "id": "xbox-gamepass-price-2024",
+      "date": "2024-07-09",
+      "category": "pricing",
+      "outcome": "No, it kept the change",
+      "base_rates": [
+        0.5,
+        0.5
+      ],
+      "base_rate_note": "Uninformative 50/50 reference: no reliable pre-event market price was found for this reaction case.",
+      "sources": [
+        "https://assets.xboxservices.com/assets/42/85/42850801-4997-491d-a5bd-69c5bd7948ac.pdf",
+        "https://www.theverge.com/2024/7/9/24195312/microsoft-xbox-game-pass-ultimate-price-increase-standard-subscription"
+      ],
+      "scenario": {
+        "title": "Xbox Game Pass price rise (July 2024)",
+        "seed_text": "On 9 July 2024 Microsoft raised Xbox Game Pass prices for new members from 10 July: Ultimate from $16.99 to $19.99 a month and PC Game Pass from $9.99 to $11.99. It also closed Game Pass for Console to new users and announced a Standard tier for $14.99 with no day-one games. Existing members saw the new prices from 12 September. Fans said Microsoft was charging more for less. Microsoft said it was adding more games and value.",
+        "question": "Will Microsoft reverse the Game Pass price rise or tier changes within 90 days of the backlash?",
+        "options": [
+          "No, it kept the change",
+          "Yes, it reversed or compensated"
+        ],
+        "rounds": 2,
+        "map": {
+          "entities": [
+            {
+              "name": "Microsoft",
+              "kind": "organization",
+              "summary": "Company at the centre of the Xbox Game Pass price rise (July 2024) row."
+            },
+            {
+              "name": "Game Pass subscribers",
+              "kind": "group",
+              "summary": "A monthly Game Pass Ultimate subscriber."
+            },
+            {
+              "name": "Game Pass price rise",
+              "kind": "event",
+              "summary": "Change or product at the centre of the backlash: the $19.99 Ultimate price and Standard tier."
+            },
+            {
+              "name": "Video Games press",
+              "kind": "group",
+              "summary": "News outlets and creators covering video games."
+            }
+          ],
+          "relations": [
+            {
+              "from": "Microsoft",
+              "label": "announced",
+              "to": "Game Pass price rise"
+            },
+            {
+              "from": "Game Pass subscribers",
+              "label": "opposes",
+              "to": "Game Pass price rise"
+            },
+            {
+              "from": "Microsoft",
+              "label": "serves",
+              "to": "Game Pass subscribers"
+            },
+            {
+              "from": "Game Pass subscribers",
+              "label": "pressures",
+              "to": "Microsoft"
+            },
+            {
+              "from": "Video Games press",
+              "label": "covers",
+              "to": "Microsoft"
+            }
+          ]
+        },
+        "agents": [
+          {
+            "name": "Nora",
+            "group": "affected customers",
+            "bio": "A monthly Game Pass Ultimate subscriber. Angry about the $19.99 Ultimate price and Standard tier; wants Microsoft to back down.",
+            "stance": 22,
+            "influence": 52,
+            "activity": 0.9,
+            "follows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "name": "Ken",
+            "group": "affected customers",
+            "bio": "A monthly Game Pass Ultimate subscriber. Says the $19.99 Ultimate price and Standard tier hurts loyal users and Microsoft is ignoring them.",
+            "stance": 34,
+            "influence": 46,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Ivy",
+            "group": "industry analysts",
+            "bio": "Analyst covering video games. Watches trust and pricing; notes Microsoft says the changes add more games and value.",
+            "stance": 48,
+            "influence": 62,
+            "activity": 0.8,
+            "follows": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Raj",
+            "group": "media",
+            "bio": "Reporter on video games. Collects angry posts and asks if Microsoft will hold its line.",
+            "stance": 52,
+            "influence": 58,
+            "activity": 0.9,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Ruth",
+            "group": "loyal customers",
+            "bio": "Long-time Xbox Game Pass user. Worried about the brand, but open to Microsoft's side.",
+            "stance": 66,
+            "influence": 44,
+            "activity": 0.75,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "name": "Omar",
+            "group": "general public",
+            "bio": "Sees the row online. No stake in Xbox Game Pass, but thinks Microsoft mishandled the $19.99 Ultimate price and Standard tier.",
+            "stance": 78,
+            "influence": 40,
+            "activity": 0.8,
+            "follows": [
+              2,
+              4,
+              0
+            ]
+          }
+        ]
+      },
+      "fork": {
+        "round": 2,
+        "text": "Counterfactual: Microsoft apologizes and fully reverses the Xbox Game Pass price rise.",
+        "source": "Counterfactual announcement",
+        "expected_direction": "toward_second"
+      }
+    },
+    {
+      "id": "nintendo-expansion-pass-2021",
+      "date": "2021-10-15",
+      "category": "pricing",
+      "outcome": "No, it kept the change",
+      "base_rates": [
+        0.5,
+        0.5
+      ],
+      "base_rate_note": "Uninformative 50/50 reference: no reliable pre-event market price was found for this reaction case.",
+      "sources": [
+        "https://www.gamesindustry.biz/nintendo-announces-online-expansion-details",
+        "https://www.nintendolife.com/news/2021/10/nintendo-switch-online-expansion-pack-release-date-and-pricing-revealed"
+      ],
+      "scenario": {
+        "title": "Nintendo Switch Online Expansion Pack price (October 2021)",
+        "seed_text": "On 15 October 2021 Nintendo revealed the Switch Online + Expansion Pack at $49.99 a year, up from $19.99 for the base plan. It adds Nintendo 64 and Sega Genesis games plus the Animal Crossing Happy Home Paradise DLC. The announcement video got tens of thousands of dislikes. Fans said the price was too high for a small, old library and poor emulation. Nintendo said more games would arrive later and launched the plan on 25 October.",
+        "question": "Will Nintendo cut the Expansion Pack price within 90 days of the backlash?",
+        "options": [
+          "No, it kept the change",
+          "Yes, it reversed or compensated"
+        ],
+        "rounds": 2,
+        "map": {
+          "entities": [
+            {
+              "name": "Nintendo",
+              "kind": "organization",
+              "summary": "Company at the centre of the Nintendo Switch Online Expansion Pack price (October 2021) row."
+            },
+            {
+              "name": "Switch Online members",
+              "kind": "group",
+              "summary": "A Switch owner on the base online plan."
+            },
+            {
+              "name": "Expansion Pack price",
+              "kind": "event",
+              "summary": "Change or product at the centre of the backlash: the $49.99 Expansion Pack price."
+            },
+            {
+              "name": "Video Games press",
+              "kind": "group",
+              "summary": "News outlets and creators covering video games."
+            }
+          ],
+          "relations": [
+            {
+              "from": "Nintendo",
+              "label": "announced",
+              "to": "Expansion Pack price"
+            },
+            {
+              "from": "Switch Online members",
+              "label": "opposes",
+              "to": "Expansion Pack price"
+            },
+            {
+              "from": "Nintendo",
+              "label": "serves",
+              "to": "Switch Online members"
+            },
+            {
+              "from": "Switch Online members",
+              "label": "pressures",
+              "to": "Nintendo"
+            },
+            {
+              "from": "Video Games press",
+              "label": "covers",
+              "to": "Nintendo"
+            }
+          ]
+        },
+        "agents": [
+          {
+            "name": "Raj",
+            "group": "affected customers",
+            "bio": "A Switch owner on the base online plan. Angry about the $49.99 Expansion Pack price; wants Nintendo to back down.",
+            "stance": 30,
+            "influence": 52,
+            "activity": 0.9,
+            "follows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "name": "Ruth",
+            "group": "affected customers",
+            "bio": "A Switch owner on the base online plan. Says the $49.99 Expansion Pack price hurts loyal users and Nintendo is ignoring them.",
+            "stance": 38,
+            "influence": 46,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Omar",
+            "group": "industry analysts",
+            "bio": "Analyst covering video games. Watches trust and pricing; notes Nintendo says more games would arrive later.",
+            "stance": 49,
+            "influence": 62,
+            "activity": 0.8,
+            "follows": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Lena",
+            "group": "media",
+            "bio": "Reporter on video games. Collects angry posts and asks if Nintendo will hold its line.",
+            "stance": 51,
+            "influence": 58,
+            "activity": 0.9,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Theo",
+            "group": "loyal customers",
+            "bio": "Long-time Nintendo Switch Online + Expansion Pack user. Worried about the brand, but open to Nintendo's side.",
+            "stance": 61,
+            "influence": 44,
+            "activity": 0.75,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "name": "Hannah",
+            "group": "general public",
+            "bio": "Sees the row online. No stake in Nintendo Switch Online + Expansion Pack, but thinks Nintendo mishandled the $49.99 Expansion Pack price.",
+            "stance": 71,
+            "influence": 40,
+            "activity": 0.8,
+            "follows": [
+              2,
+              4,
+              0
+            ]
+          }
+        ]
+      },
+      "fork": {
+        "round": 2,
+        "text": "Counterfactual: Nintendo apologizes and fully reverses the Expansion Pack price.",
+        "source": "Counterfactual announcement",
+        "expected_direction": "toward_second"
+      }
+    },
+    {
+      "id": "diablo-immortal-2018",
+      "date": "2018-11-02",
+      "category": "product launch",
+      "outcome": "No, it kept the change",
+      "base_rates": [
+        0.5,
+        0.5
+      ],
+      "base_rate_note": "Uninformative 50/50 reference: no reliable pre-event market price was found for this reaction case.",
+      "sources": [
+        "https://investor.activision.com/news-releases/news-release-details/blizzard-entertainment-unveils-mobile-mmo-action-rpg-diablor",
+        "https://www.theverge.com/2022/4/25/22285442/diablo-immortal-android-ios-pc-release-date"
+      ],
+      "scenario": {
+        "title": "Diablo Immortal mobile reveal (November 2018)",
+        "seed_text": "On 2 November 2018 Blizzard closed BlizzCon by announcing Diablo Immortal, a mobile-only action RPG made with NetEase. Fans in the hall and online expected Diablo IV or a PC announcement. They booed the reveal and flooded the YouTube trailer with dislikes. One attendee asked if it was an out-of-season April Fools joke. Blizzard said the game was a real Diablo experience for phones and that the team had other projects in the works.",
+        "question": "Will Blizzard cancel or replace the mobile-only Diablo Immortal plan within 90 days of the backlash?",
+        "options": [
+          "No, it kept the change",
+          "Yes, it reversed or compensated"
+        ],
+        "rounds": 2,
+        "map": {
+          "entities": [
+            {
+              "name": "Blizzard",
+              "kind": "organization",
+              "summary": "Company at the centre of the Diablo Immortal mobile reveal (November 2018) row."
+            },
+            {
+              "name": "Diablo fans",
+              "kind": "group",
+              "summary": "A long-time Diablo PC player."
+            },
+            {
+              "name": "mobile-only Diablo Immortal plan",
+              "kind": "event",
+              "summary": "Change or product at the centre of the backlash: a mobile-only Diablo announcement at BlizzCon."
+            },
+            {
+              "name": "Video Games press",
+              "kind": "group",
+              "summary": "News outlets and creators covering video games."
+            }
+          ],
+          "relations": [
+            {
+              "from": "Blizzard",
+              "label": "announced",
+              "to": "mobile-only Diablo Immortal plan"
+            },
+            {
+              "from": "Diablo fans",
+              "label": "opposes",
+              "to": "mobile-only Diablo Immortal plan"
+            },
+            {
+              "from": "Blizzard",
+              "label": "serves",
+              "to": "Diablo fans"
+            },
+            {
+              "from": "Diablo fans",
+              "label": "pressures",
+              "to": "Blizzard"
+            },
+            {
+              "from": "Video Games press",
+              "label": "covers",
+              "to": "Blizzard"
+            }
+          ]
+        },
+        "agents": [
+          {
+            "name": "Lena",
+            "group": "affected customers",
+            "bio": "A long-time Diablo PC player. Angry about a mobile-only Diablo announcement at BlizzCon; wants Blizzard to back down.",
+            "stance": 24,
+            "influence": 52,
+            "activity": 0.9,
+            "follows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "name": "Theo",
+            "group": "affected customers",
+            "bio": "A long-time Diablo PC player. Says a mobile-only Diablo announcement at BlizzCon hurts loyal users and Blizzard is ignoring them.",
+            "stance": 42,
+            "influence": 46,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Hannah",
+            "group": "industry analysts",
+            "bio": "Analyst covering video games. Watches trust and pricing; notes Blizzard says the game was a real Diablo experience for phones.",
+            "stance": 43,
+            "influence": 62,
+            "activity": 0.8,
+            "follows": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Aiden",
+            "group": "media",
+            "bio": "Reporter on video games. Collects angry posts and asks if Blizzard will hold its line.",
+            "stance": 57,
+            "influence": 58,
+            "activity": 0.9,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Zoe",
+            "group": "loyal customers",
+            "bio": "Long-time Diablo Immortal user. Worried about the brand, but open to Blizzard's side.",
+            "stance": 58,
+            "influence": 44,
+            "activity": 0.75,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "name": "Luis",
+            "group": "general public",
+            "bio": "Sees the row online. No stake in Diablo Immortal, but thinks Blizzard mishandled a mobile-only Diablo announcement at BlizzCon.",
+            "stance": 76,
+            "influence": 40,
+            "activity": 0.8,
+            "follows": [
+              2,
+              4,
+              0
+            ]
+          }
+        ]
+      },
+      "fork": {
+        "round": 2,
+        "text": "Counterfactual: Blizzard apologizes and cancels the mobile-only Diablo Immortal plan.",
+        "source": "Counterfactual announcement",
+        "expected_direction": "toward_second"
+      }
+    },
+    {
+      "id": "nintendo-switch2-price-2025",
+      "date": "2025-04-02",
+      "category": "pricing",
+      "outcome": "No, it kept the change",
+      "base_rates": [
+        0.5,
+        0.5
+      ],
+      "base_rate_note": "Uninformative 50/50 reference: no reliable pre-event market price was found for this reaction case.",
+      "sources": [
+        "https://www.nintendo.com/us/whatsnew/nintendo-switch-2-launches-june-5-bringing-new-forms-of-game-communication-to-life/",
+        "https://www.nintendo.com/us/whatsnew/nintendo-maintains-nintendo-switch-2-pricing-retail-pre-orders-to-begin-april-24-in-u-s/"
+      ],
+      "scenario": {
+        "title": "Nintendo Switch 2 price reveal (April 2025)",
+        "seed_text": "On 2 April 2025 Nintendo announced the Switch 2 would launch on 5 June at $449.99, with the Mario Kart World bundle at $499.99 and Mario Kart World itself at $79.99. Fans praised the hardware but criticised the higher console and game prices. Pre-orders in the US were delayed while Nintendo reviewed tariffs. Some players said they would wait or keep their old Switch. Nintendo said the console offered a new level of play and value.",
+        "question": "Will Nintendo cut the Switch 2 price within 90 days of the backlash?",
+        "options": [
+          "No, it kept the change",
+          "Yes, it reversed or compensated"
+        ],
+        "rounds": 2,
+        "map": {
+          "entities": [
+            {
+              "name": "Nintendo",
+              "kind": "organization",
+              "summary": "Company at the centre of the Nintendo Switch 2 price reveal (April 2025) row."
+            },
+            {
+              "name": "Nintendo fans",
+              "kind": "group",
+              "summary": "A Switch owner considering the new console."
+            },
+            {
+              "name": "Switch 2 price",
+              "kind": "event",
+              "summary": "Change or product at the centre of the backlash: the $449.99 price and $79.99 games."
+            },
+            {
+              "name": "Video Games press",
+              "kind": "group",
+              "summary": "News outlets and creators covering video games."
+            }
+          ],
+          "relations": [
+            {
+              "from": "Nintendo",
+              "label": "announced",
+              "to": "Switch 2 price"
+            },
+            {
+              "from": "Nintendo fans",
+              "label": "opposes",
+              "to": "Switch 2 price"
+            },
+            {
+              "from": "Nintendo",
+              "label": "serves",
+              "to": "Nintendo fans"
+            },
+            {
+              "from": "Nintendo fans",
+              "label": "pressures",
+              "to": "Nintendo"
+            },
+            {
+              "from": "Video Games press",
+              "label": "covers",
+              "to": "Nintendo"
+            }
+          ]
+        },
+        "agents": [
+          {
+            "name": "Aiden",
+            "group": "affected customers",
+            "bio": "A Switch owner considering the new console. Angry about the $449.99 price and $79.99 games; wants Nintendo to back down.",
+            "stance": 28,
+            "influence": 52,
+            "activity": 0.9,
+            "follows": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "name": "Zoe",
+            "group": "affected customers",
+            "bio": "A Switch owner considering the new console. Says the $449.99 price and $79.99 games hurts loyal users and Nintendo is ignoring them.",
+            "stance": 35,
+            "influence": 46,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Luis",
+            "group": "industry analysts",
+            "bio": "Analyst covering video games. Watches trust and pricing; notes Nintendo says the console offered a new level of play and value.",
+            "stance": 47,
+            "influence": 62,
+            "activity": 0.8,
+            "follows": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Maya",
+            "group": "media",
+            "bio": "Reporter on video games. Collects angry posts and asks if Nintendo will hold its line.",
+            "stance": 53,
+            "influence": 58,
+            "activity": 0.9,
+            "follows": [
+              0,
+              2,
+              4
+            ]
+          },
+          {
+            "name": "Devon",
+            "group": "loyal customers",
+            "bio": "Long-time Nintendo Switch 2 user. Worried about the brand, but open to Nintendo's side.",
+            "stance": 64,
+            "influence": 44,
+            "activity": 0.75,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "name": "Priya",
+            "group": "general public",
+            "bio": "Sees the row online. No stake in Nintendo Switch 2, but thinks Nintendo mishandled the $449.99 price and $79.99 games.",
+            "stance": 73,
+            "influence": 40,
+            "activity": 0.8,
+            "follows": [
+              2,
+              4,
+              0
+            ]
+          }
+        ]
+      },
+      "fork": {
+        "round": 2,
+        "text": "Counterfactual: Nintendo apologizes and fully reverses the Switch 2 price increase.",
+        "source": "Counterfactual announcement",
+        "expected_direction": "toward_second"
+      }
+    }
+  ]
+}

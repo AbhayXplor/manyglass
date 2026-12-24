@@ -21,8 +21,9 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::engine::simulate;
+use crate::engine::{simulate, simulate_with_interventions};
 use crate::error::{Error, Result};
+use crate::fork::Intervention;
 use crate::inference::{CompletionRequest, CompletionResponse, Model};
 use crate::prompt::truncate_chars;
 use crate::scenario::Scenario;
@@ -93,6 +94,61 @@ pub struct EventCase {
     pub base_rate_note: String,
     /// Scenario describing what was known before the outcome.
     pub scenario: Scenario,
+    /// Optional counterfactual fork test for Track B reaction cases.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fork: Option<ForkCase>,
+    /// Optional case category (for example product launch, pricing, PR crisis).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub category: String,
+    /// Optional source URLs for the case and its outcome.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<String>,
+}
+
+/// Which way a counterfactual fork should move the crowd's view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ForkDirection {
+    /// The fork should move the mean view toward the first option (0).
+    TowardFirst,
+    /// The fork should move the mean view toward the last option (100).
+    TowardSecond,
+}
+
+impl ForkDirection {
+    /// +1 for toward the last option, -1 for toward the first option.
+    pub fn sign(self) -> f32 {
+        match self {
+            ForkDirection::TowardFirst => -1.0,
+            ForkDirection::TowardSecond => 1.0,
+        }
+    }
+
+    /// Short label for reports.
+    pub fn label(self) -> &'static str {
+        match self {
+            ForkDirection::TowardFirst => "toward first option",
+            ForkDirection::TowardSecond => "toward last option",
+        }
+    }
+}
+
+fn default_fork_source() -> String {
+    "Counterfactual announcement".to_string()
+}
+
+/// One counterfactual fork attached to an event for Track B fork scoring.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ForkCase {
+    /// 1-based round where the event is injected.
+    pub round: u32,
+    /// Event text shown to agents (keep it short; feeds show 120 characters).
+    pub text: String,
+    /// Source label shown as the author.
+    #[serde(default = "default_fork_source")]
+    pub source: String,
+    /// Direction the crowd mean view should move after the injection.
+    pub expected_direction: ForkDirection,
 }
 
 impl EventCase {
@@ -112,6 +168,20 @@ impl EventCase {
             ));
         }
         self.scenario.validate().map_err(|e| e.to_string())?;
+        if let Some(fork) = &self.fork {
+            if fork.round == 0 || fork.round > self.scenario.rounds {
+                return Err(format!(
+                    "{}: fork round {} is outside 1..={}",
+                    self.id, fork.round, self.scenario.rounds
+                ));
+            }
+            if fork.text.trim().is_empty() {
+                return Err(format!("{}: fork text is empty", self.id));
+            }
+            if fork.source.trim().is_empty() {
+                return Err(format!("{}: fork source is empty", self.id));
+            }
+        }
         if let Some(rates) = &self.base_rates {
             if rates.len() != options.len() {
                 return Err(format!(
@@ -647,6 +717,9 @@ pub struct ScoreFile {
     pub markdown: String,
     /// Aggregate scores.
     pub summary: ScoreSummary,
+    /// Optional counterfactual fork benchmark results.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forks: Option<ForkBenchSummary>,
 }
 
 impl ScoreFile {
@@ -929,6 +1002,221 @@ fn now_unix() -> u64 {
 /// `crowd_model` runs the crowd simulation and `big_model` answers one
 /// forecast prompt per event (they can be the same model backend). `runs` is
 /// the number of seeds per event.
+/// One event's counterfactual fork result, averaged over seeds.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ForkEventScore {
+    /// Event id.
+    pub id: String,
+    /// Question text.
+    pub question: String,
+    /// Expected direction of the fork shift.
+    pub expected_direction: ForkDirection,
+    /// Round where the fork was injected.
+    pub fork_round: u32,
+    /// Injected fork text.
+    pub fork_text: String,
+    /// Number of seeds run.
+    pub runs: u32,
+    /// Mean baseline view.
+    pub baseline_stance: f32,
+    /// Mean forked view.
+    pub fork_stance: f32,
+    /// Fork minus baseline, averaged over seeds.
+    pub mean_shift: f32,
+    /// Shift in the expected direction (positive is good), averaged over seeds.
+    pub mean_expected_shift: f32,
+    /// Seeds where the fork moved in the expected direction.
+    pub direction_hits: u32,
+    /// Seeds where the outcome bucket changed.
+    pub outcome_changed_runs: u32,
+}
+
+/// Counterfactual fork benchmark over all events that carry a fork.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ForkBenchSummary {
+    /// Event set name.
+    pub name: String,
+    /// Crowd model name.
+    pub model: String,
+    /// Seeds per event.
+    pub runs: u32,
+    /// Number of events with a fork.
+    pub fork_event_count: usize,
+    /// Seed-event pairs that moved in the expected direction.
+    pub direction_hits: u32,
+    /// Total seed-event pairs.
+    pub direction_pairs: u32,
+    /// Share of pairs that moved in the expected direction (0 to 1).
+    pub direction_accuracy: f32,
+    /// Mean baseline view over events.
+    pub mean_baseline_stance: f32,
+    /// Mean forked view over events.
+    pub mean_fork_stance: f32,
+    /// Mean signed shift in the expected direction.
+    pub mean_expected_shift: f32,
+    /// Mean absolute shift.
+    pub mean_abs_shift: f32,
+    /// Per-event results.
+    pub events: Vec<ForkEventScore>,
+}
+
+/// Score counterfactual forks: replay each event with and without its fork
+/// at the same seed, then check whether the fork moved the crowd in the
+/// expected direction.
+pub fn score_event_forks(
+    events: &EventSet,
+    model: &dyn Model,
+    runs: u32,
+    rounds_override: Option<u32>,
+) -> Result<ForkBenchSummary> {
+    events.validate()?;
+    if runs == 0 || runs > 50 {
+        return Err(Error::Invalid(
+            "runs must be from 1 to 50 for fork scoring".into(),
+        ));
+    }
+    let mut scored: Vec<ForkEventScore> = Vec::new();
+    let mut total_hits = 0u32;
+    let mut total_pairs = 0u32;
+    let mut total_expected = 0.0_f32;
+    let mut total_abs = 0.0_f32;
+    let mut total_baseline = 0.0_f32;
+    let mut total_fork = 0.0_f32;
+
+    for event in &events.events {
+        let Some(fork) = &event.fork else {
+            continue;
+        };
+        let rounds = event.scenario.effective_rounds(rounds_override);
+        if fork.round == 0 || fork.round > rounds {
+            return Err(Error::Invalid(format!(
+                "{}: fork round {} is outside 1..={rounds}",
+                event.id, fork.round
+            )));
+        }
+        let mut baseline_sum = 0.0_f32;
+        let mut fork_sum = 0.0_f32;
+        let mut expected_sum = 0.0_f32;
+        let mut abs_sum = 0.0_f32;
+        let mut hits = 0u32;
+        let mut outcome_changes = 0u32;
+        let mut noop = |_event: crate::types::ProgressEvent| {};
+
+        for offset in 0..runs {
+            let seed = 1 + offset as u64;
+            let baseline = simulate(&event.scenario, seed, rounds_override, model)?;
+            let intervention = Intervention {
+                round: fork.round,
+                text: fork.text.clone(),
+                source: fork.source.clone(),
+            };
+            let forked = simulate_with_interventions(
+                &event.scenario,
+                seed,
+                rounds_override,
+                model,
+                std::slice::from_ref(&intervention),
+                &mut noop,
+            )?;
+            let diff = forked.final_mean_stance - baseline.final_mean_stance;
+            let expected = diff * fork.expected_direction.sign();
+            baseline_sum += baseline.final_mean_stance;
+            fork_sum += forked.final_mean_stance;
+            expected_sum += expected;
+            abs_sum += diff.abs();
+            if expected > 0.0 {
+                hits += 1;
+            }
+            if baseline.outcome_index != forked.outcome_index {
+                outcome_changes += 1;
+            }
+        }
+        let n = runs as f32;
+        let entry = ForkEventScore {
+            id: event.id.clone(),
+            question: event.scenario.question.clone(),
+            expected_direction: fork.expected_direction,
+            fork_round: fork.round,
+            fork_text: fork.text.clone(),
+            runs,
+            baseline_stance: baseline_sum / n,
+            fork_stance: fork_sum / n,
+            mean_shift: (fork_sum - baseline_sum) / n,
+            mean_expected_shift: expected_sum / n,
+            direction_hits: hits,
+            outcome_changed_runs: outcome_changes,
+        };
+        total_hits += hits;
+        total_pairs += runs;
+        total_expected += expected_sum;
+        total_abs += abs_sum;
+        total_baseline += baseline_sum;
+        total_fork += fork_sum;
+        scored.push(entry);
+    }
+
+    if scored.is_empty() {
+        return Err(Error::Invalid(
+            "no events in this set have a fork".to_string(),
+        ));
+    }
+    let count = scored.len() as f32;
+    let pairs = total_pairs.max(1) as f32;
+    Ok(ForkBenchSummary {
+        name: if events.name.trim().is_empty() {
+            "Event set".to_string()
+        } else {
+            events.name.clone()
+        },
+        model: model.name().to_string(),
+        runs,
+        fork_event_count: scored.len(),
+        direction_hits: total_hits,
+        direction_pairs: total_pairs,
+        direction_accuracy: total_hits as f32 / pairs,
+        mean_baseline_stance: total_baseline / (count * runs as f32),
+        mean_fork_stance: total_fork / (count * runs as f32),
+        mean_expected_shift: total_expected / pairs,
+        mean_abs_shift: total_abs / pairs,
+        events: scored,
+    })
+}
+
+/// Render the counterfactual fork benchmark as Markdown.
+pub fn render_fork_score_markdown(summary: &ForkBenchSummary) -> String {
+    let mut out = String::new();
+    out.push_str("## Counterfactual forks\n\n");
+    out.push_str(&format!(
+        "- Model: {} | Runs per event: {} | Fork cases: {}\n",
+        summary.model, summary.runs, summary.fork_event_count
+    ));
+    out.push_str(&format!(
+        "- Direction hits: {}/{} ({:.0}%) | Mean shift in expected direction: {:+.2} | Mean absolute shift: {:.2}\n",
+        summary.direction_hits,
+        summary.direction_pairs,
+        summary.direction_accuracy * 100.0,
+        summary.mean_expected_shift,
+        summary.mean_abs_shift
+    ));
+    out.push_str("- Each fork replays the same seed with one counterfactual announcement injected at round K. The expected direction is a test of the crowd's response, not the real historical outcome. Where the real company did not reverse, the fork is a quick apology and full reversal (expect a move toward the last option). Where the real company did reverse, the fork is a refusal to change (expect a move toward the first option).\n\n");
+    out.push_str("| Event | Fork round | Expected direction | Baseline view | Fork view | Shift | Expected shift | Direction hits |\n|---|---:|---|---:|---:|---:|---:|---:|\n");
+    for event in &summary.events {
+        out.push_str(&format!(
+            "| {} | {} | {} | {:.1} | {:.1} | {:+.1} | {:+.1} | {}/{} |\n",
+            event.id,
+            event.fork_round,
+            event.expected_direction.label(),
+            event.baseline_stance,
+            event.fork_stance,
+            event.mean_shift,
+            event.mean_expected_shift,
+            event.direction_hits,
+            event.runs
+        ));
+    }
+    out
+}
+
 pub fn score_events(
     events: &EventSet,
     crowd_model: &dyn Model,

@@ -31,9 +31,9 @@ Milestones are intentionally small. Each one ends with working software, tests, 
 ## M3 — Many runs and readout
 - [x] Run the same scenario N times with different seeds
 - [x] Outcome distribution, timelines, swing groups
-- [ ] Report with quotes, probabilities, and confidence note
+- [x] Report with quotes, probabilities, and confidence note
 - [x] Outcome distribution and multi-run reports in the web UI
-- [ ] Counterfactual fork: inject an event, compare timelines
+- [x] Counterfactual fork: inject an event, compare timelines
 - [ ] Chat with any agent
 
 ## M4 — Scoring page

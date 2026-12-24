@@ -1,0 +1,3006 @@
+{
+  "name": "30 resolved events for Track A factual forecasting (2026 clean set + historical events)",
+  "notes": "Thirty binary events with known outcomes and sources in docs/research/events-30.md. The first eight are the clean 2026 set; the other 22 are historical elections, referendums, sports finals and awards from 2016-2024. Seed text uses only pre-event information. Outcomes sit on both option sides (16 first-option, 14 last-option), starting stances are balanced near 50, and base rates are pre-event polls, markets or odds. Base rates are rough references, not truth. This is a small hand-written set; read scores with the event count and sources in mind.",
+  "events": [
+    {
+      "id": "wc-2026-final",
+      "date": "2026-07-19",
+      "outcome": "Spain",
+      "base_rates": [
+        0.575,
+        0.425
+      ],
+      "base_rate_note": "Pre-final 90-minute market (Polymarket, 16 July 2026): Spain 41.5%, draw 31.5%, Argentina 26.5%. Splitting the draw evenly gives Spain about 57.5% to lift the trophy. Spain won 1-0 after extra time on 19 July 2026.",
+      "scenario": {
+        "title": "FIFA World Cup 2026 final (19 July 2026)",
+        "seed_text": "On 19 July 2026 Spain play Argentina in the FIFA World Cup final at MetLife Stadium in New Jersey. Spain are the European champions and have reached the final with a strong defence. Argentina are the defending world champions and are led by Lionel Messi. Before kick-off, a public market prices Spain at 41.5% to win in 90 minutes, a draw at 31.5% and Argentina at 26.5%. Pundits expect a tight final.",
+        "question": "Which team wins the 2026 FIFA World Cup final?",
+        "options": [
+          "Spain",
+          "Argentina"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Camille",
+            "group": "Spain fans",
+            "bio": "Madrid student who points to Spain's passing and their semi-final win over France.",
+            "stance": 32,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Diego",
+            "group": "Spain fans",
+            "bio": "Retired coach who thinks Spain's defence has been the best in the tournament.",
+            "stance": 28,
+            "influence": 60,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Lucia",
+            "group": "Argentina fans",
+            "bio": "Buenos Aires teacher who has watched every Argentina match and trusts Messi in a final.",
+            "stance": 68,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Mateo",
+            "group": "Argentina fans",
+            "bio": "Barman who thinks Argentina's big-game experience will decide a close final.",
+            "stance": 72,
+            "influence": 45,
+            "activity": 0.9,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Tariq",
+            "group": "neutral fans",
+            "bio": "Neutral viewer who expects extra time and thinks the market is right that it is close.",
+            "stance": 50,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Rosa",
+            "group": "neutral fans",
+            "bio": "Reads previews and thinks Spain have looked slightly better, but sees Argentina's attack as dangerous.",
+            "stance": 46,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "va-redistrict-2026",
+      "date": "2026-04-21",
+      "outcome": "Yes",
+      "base_rates": [
+        0.52,
+        0.48
+      ],
+      "base_rate_note": "Washington Post/Schar poll (26-31 March 2026, likely voters): 52% support, 47% oppose. Yes won 51.7% to 48.3% on 21 April 2026. The Virginia Supreme Court voided the referendum on 8 May 2026; the event scores the ballot answer, not the later court ruling.",
+      "scenario": {
+        "title": "Virginia redistricting referendum (21 April 2026)",
+        "seed_text": "On 21 April 2026 Virginia voters decide on a constitutional amendment. A 'yes' vote lets the General Assembly temporarily adopt new congressional districts to restore fairness in the 2026 elections, with the standard process returning after the 2030 census. Supporters say it answers partisan maps drawn in other states. Opponents call it a partisan power grab and say districts should reflect Virginia's political makeup. A Washington Post/Schar poll in early April found likely voters split 52% yes to 47% no, with opponents more motivated to vote.",
+        "question": "Will Virginia voters approve the redistricting amendment?",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Hannah",
+            "group": "amendment supporters",
+            "bio": "Teacher who thinks the state needs to respond to partisan maps elsewhere.",
+            "stance": 36,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Yusuf",
+            "group": "amendment supporters",
+            "bio": "Student focused on fair maps and thinks the amendment is a temporary fix.",
+            "stance": 32,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Martin",
+            "group": "amendment opponents",
+            "bio": "Small business owner who thinks the amendment is a power grab and trusts the normal redistricting process.",
+            "stance": 68,
+            "influence": 60,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Aisha",
+            "group": "amendment opponents",
+            "bio": "Local activist who says districts should reflect the state's political balance.",
+            "stance": 64,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Claire",
+            "group": "undecided voters",
+            "bio": "Retired office manager who dislikes gerrymandering but worries about changing the rules just before an election.",
+            "stance": 54,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Ben",
+            "group": "undecided voters",
+            "bio": "Freelance designer who reads both sides and wants clear legal wording before voting yes.",
+            "stance": 50,
+            "influence": 50,
+            "activity": 0.8,
+            "follows": [
+              0,
+              1,
+              4
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "thailand-referendum-2026",
+      "date": "2026-02-08",
+      "outcome": "Yes",
+      "base_rates": [
+        0.366,
+        0.634
+      ],
+      "base_rate_note": "NIDA Poll before the vote: 54.68% approve, 31.54% disapprove, 13.78% no opinion. Excluding no opinion gives about 63% Yes. The official count had 60.16% Yes of valid ballots (including no-opinion ballots) or 65.8% of for/against votes.",
+      "scenario": {
+        "title": "Thailand constitutional referendum (8 February 2026)",
+        "seed_text": "On 8 February 2026 Thailand holds a general election and a referendum on writing a new constitution. The referendum asks whether voters approve a new charter to replace the 2017 constitution. A NIDA poll found 54.68% approve, 31.54% disapprove and 13.78% with no opinion. The same poll expected Bhumjaithai to win the most seats. Campaigns focus on military influence in the senate, political stability and the economy.",
+        "question": "Will a majority of Thai voters approve the new constitution?",
+        "options": [
+          "No",
+          "Yes"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Somchai",
+            "group": "charter supporters",
+            "bio": "Shop owner in Bangkok who wants a new charter to reduce military influence in politics.",
+            "stance": 68,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Mali",
+            "group": "charter supporters",
+            "bio": "University student active in civic groups who thinks the 2017 charter is undemocratic.",
+            "stance": 62,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Anan",
+            "group": "charter opponents",
+            "bio": "Retired civil servant who fears months of political uncertainty and likes the current system.",
+            "stance": 32,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Nok",
+            "group": "charter opponents",
+            "bio": "Small farmer who thinks politicians will write rules that only help themselves.",
+            "stance": 26,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Kanya",
+            "group": "undecided voters",
+            "bio": "Nurse who wants reform but worries the wording of the referendum gives too much power to parties.",
+            "stance": 50,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Prasit",
+            "group": "undecided voters",
+            "bio": "Taxi driver who has not followed the campaign closely and asks what changes after the vote.",
+            "stance": 54,
+            "influence": 50,
+            "activity": 0.8,
+            "follows": [
+              0,
+              1,
+              2
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "brazil-runoff-2026",
+      "date": "2026-10-25",
+      "outcome": "Lula",
+      "base_rates": [
+        0.51,
+        0.49
+      ],
+      "base_rate_note": "Final polls before the runoff put Flavio Bolsonaro slightly ahead in valid votes: Datafolha 51-49, Quaest 51-49, AtlasIntel 50.8-49.2, all within the margin of error.",
+      "scenario": {
+        "title": "Brazil presidential runoff (25 October 2026)",
+        "seed_text": "On 25 October 2026 Brazil holds the second round of its presidential election between Senator Flavio Bolsonaro (PL) and President Luiz Inacio Lula da Silva (PT). In the first round on 4 October, Flavio Bolsonaro won 47.0% and Lula 45.2%. Final polls before the runoff put Flavio Bolsonaro ahead by about 2 points in valid votes (around 51-49), within the margin of error. Lula seeks a fourth non-consecutive term. Bolsonaro's campaign focuses on change, security and the economy; Lula's campaign focuses on jobs, social programs and experience.",
+        "question": "Who wins the 2026 Brazilian presidential runoff?",
+        "options": [
+          "Flavio Bolsonaro",
+          "Lula"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Rafael",
+            "group": "Bolsonaro supporters",
+            "bio": "Mechanic in Sao Paulo who wants a change of government and trusts the final polls.",
+            "stance": 38,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Beatriz",
+            "group": "Bolsonaro supporters",
+            "bio": "Evangelical church volunteer who thinks security and family policy matter most.",
+            "stance": 32,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Carlos",
+            "group": "Lula supporters",
+            "bio": "Factory union representative in Bahia who credits Lula for jobs and social programs.",
+            "stance": 62,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Mariana",
+            "group": "Lula supporters",
+            "bio": "Nurse in Recife who worries about cuts to public health and thinks polls underestimate Lula.",
+            "stance": 68,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Joao",
+            "group": "undecided voters",
+            "bio": "Small shop owner who dislikes both campaigns and wants a stable economy.",
+            "stance": 50,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Larissa",
+            "group": "undecided voters",
+            "bio": "Student who says the polls are too close to call and plans to decide late.",
+            "stance": 48,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              2
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "us-house-2026",
+      "date": "2026-11-03",
+      "outcome": "Democratic Party wins control",
+      "base_rates": [
+        0.94,
+        0.06
+      ],
+      "base_rate_note": "Polymarket on the eve of the election (AFOS Analytics): Democrats 94.5% in the House. The eve poll average was D+7.66. Democrats won control; the projected House was about 250-162.",
+      "scenario": {
+        "title": "US House elections (3 November 2026)",
+        "seed_text": "On 3 November 2026 all 435 seats in the US House are up. Republicans hold a narrow majority (220-215). History: the president's party usually loses House seats in midterm elections. Polls in late October show Democrats ahead by about 7.7 points in the national vote. Forecasts give Democrats an 80-95% chance to win the majority, and prediction markets about 94%. Voters name the cost of living, immigration and democracy as top issues.",
+        "question": "Which party wins control of the US House in 2026?",
+        "options": [
+          "Democratic Party wins control",
+          "Republican Party keeps control"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Hannah",
+            "group": "Democratic voters",
+            "bio": "Teacher who thinks the cost of living and healthcare are on the ballot.",
+            "stance": 36,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Yusuf",
+            "group": "Democratic voters",
+            "bio": "Graduate student who volunteers for a get-out-the-vote group.",
+            "stance": 32,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Martin",
+            "group": "Republican voters",
+            "bio": "Small business owner who thinks polls miss Republican turnout and wants lower taxes.",
+            "stance": 68,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Claire",
+            "group": "Republican voters",
+            "bio": "Retired office manager who votes Republican and thinks the polls understate her party.",
+            "stance": 64,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "David",
+            "group": "independent voters",
+            "bio": "Independent who reads forecasts closely and thinks the House is likely to flip.",
+            "stance": 46,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Aisha",
+            "group": "independent voters",
+            "bio": "Nurse who dislikes both parties and is not sure the polls will hold.",
+            "stance": 56,
+            "influence": 45,
+            "activity": 0.8,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "us-senate-2026",
+      "date": "2026-11-03",
+      "outcome": "Democratic Party wins control",
+      "base_rates": [
+        0.235,
+        0.765
+      ],
+      "base_rate_note": "Polymarket on the eve of the election (AFOS Analytics): Democrats 76.5% in the Senate. Published forecasts ranged from 62% to 85% Democratic. Democrats won control; the projected Senate was 54-44.",
+      "scenario": {
+        "title": "US Senate elections (3 November 2026)",
+        "seed_text": "On 3 November 2026, 35 US Senate seats are up. Republicans hold a 53-47 majority. Democrats need a net gain of four seats for a 51-49 majority; a 50-50 tie goes to Republican Vice President JD Vance. Late polling shows Democrats ahead by about 7.7 points nationally. Forecasts give Democrats a 62-85% chance to win control, and prediction markets about 76%. Close races include Iowa, Maine, North Carolina, Ohio and Texas.",
+        "question": "Which party wins control of the US Senate in 2026?",
+        "options": [
+          "Republican Party keeps control",
+          "Democratic Party wins control"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Sofia",
+            "group": "Democratic voters",
+            "bio": "City office worker who thinks the Senate map finally favours Democrats.",
+            "stance": 66,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Jack",
+            "group": "Democratic voters",
+            "bio": "Teacher who worries the polls understate Republican turnout in close states.",
+            "stance": 58,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Emma",
+            "group": "Republican voters",
+            "bio": "Store manager who thinks the Senate map and incumbents will keep Republicans in control.",
+            "stance": 34,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Liam",
+            "group": "Republican voters",
+            "bio": "Rancher who expects close races to break for Republicans as they often do.",
+            "stance": 38,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Priya",
+            "group": "independent voters",
+            "bio": "Analyst who reads forecasts and thinks the Senate is close but leans Democratic.",
+            "stance": 52,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Noah",
+            "group": "independent voters",
+            "bio": "Retired engineer who thinks a 50-50 Senate is a real possibility.",
+            "stance": 48,
+            "influence": 45,
+            "activity": 0.8,
+            "follows": [
+              0,
+              1,
+              2
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "scotland-2026",
+      "date": "2026-05-07",
+      "outcome": "Yes",
+      "base_rates": [
+        0.12,
+        0.88
+      ],
+      "base_rate_note": "Pre-election polling had the SNP well ahead of Labour and Reform UK on both votes, and most projections put the SNP first. The base rate is a rough summary of that lead, not a seat model. The SNP won 58 seats; Labour and Reform UK won 17 each.",
+      "scenario": {
+        "title": "Scottish Parliament election (7 May 2026)",
+        "seed_text": "On 7 May 2026 Scotland votes for its Parliament. The SNP has led the Scottish government. Campaign polls put the SNP well ahead of Labour and Reform UK on both the constituency and list votes, though its support is down from 2021; Labour and Reform UK are close for second place, and the Greens are expected to do well on the list vote. Many projections see the SNP winning the most seats, though the electoral system makes exact seat totals hard to predict. The Parliament has 129 seats.",
+        "question": "Does the SNP win the most seats in the 2026 Scottish Parliament election?",
+        "options": [
+          "No",
+          "Yes"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Callum",
+            "group": "SNP supporters",
+            "bio": "Glasgow student who thinks the SNP will still win the most seats despite a smaller lead.",
+            "stance": 68,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Isla",
+            "group": "SNP supporters",
+            "bio": "Nurse in Dundee who trusts the constituency polling and wants another independence vote.",
+            "stance": 76,
+            "influence": 50,
+            "activity": 0.9,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Fraser",
+            "group": "Labour supporters",
+            "bio": "Trade union member in Edinburgh who thinks Labour can close the gap on list seats.",
+            "stance": 32,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Morag",
+            "group": "Reform UK supporters",
+            "bio": "Small business owner in Aberdeen who thinks Reform's surge can win many list seats.",
+            "stance": 28,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Andrew",
+            "group": "undecided voters",
+            "bio": "Retired teacher who thinks the SNP will be largest but with a much smaller lead.",
+            "stance": 52,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Kirsty",
+            "group": "undecided voters",
+            "bio": "Freelance designer who says the polls are noisy and small parties could surprise on the list.",
+            "stance": 48,
+            "influence": 45,
+            "activity": 0.8,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "nz-election-2026",
+      "date": "2026-11-07",
+      "outcome": "National Party wins most seats",
+      "base_rates": [
+        0.5,
+        0.5
+      ],
+      "base_rate_note": "Final poll average (The Count): Labour 29.3%, National 27.5%, Greens 14.7%, ACT 10.1%, NZ First 10.0%, Opportunity 6.3%. Seat totals were widely seen as too close to call, so the base rate is uniform. Official result: National 40 seats, Labour 36 (Labour won the party vote 29.9% to 28.4%).",
+      "scenario": {
+        "title": "New Zealand general election (7 November 2026)",
+        "seed_text": "On 7 November 2026 New Zealand holds a general election under MMP. Polls in the final week average Labour 29.3%, National 27.5%, Greens 14.7%, ACT 10.1%, NZ First 10.0% and Opportunity 6.3%. Labour and National are close for the most seats; electorate seats and coalition partners will decide the outcome. The new government will need support from smaller parties.",
+        "question": "Which party wins the most seats in the 2026 New Zealand general election?",
+        "options": [
+          "Labour Party wins most seats",
+          "National Party wins most seats"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Aroha",
+            "group": "Labour supporters",
+            "bio": "Teacher in Auckland who thinks Labour's party vote lead will turn into the most seats.",
+            "stance": 36,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Tane",
+            "group": "Labour supporters",
+            "bio": "Union organiser who trusts the final poll average and expects Labour to edge National.",
+            "stance": 42,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Emma",
+            "group": "National supporters",
+            "bio": "Farmer who thinks National's electorate seats will keep it ahead of Labour.",
+            "stance": 64,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "James",
+            "group": "National supporters",
+            "bio": "Accountant who thinks ACT and NZ First will keep a centre-right government in power.",
+            "stance": 70,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Mei",
+            "group": "undecided voters",
+            "bio": "Pharmacist who thinks the result is too close to call and cares about health funding.",
+            "stance": 50,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Sam",
+            "group": "undecided voters",
+            "bio": "Hobby fisherman who says MMP seat results are hard to read from party-vote polls.",
+            "stance": 48,
+            "influence": 45,
+            "activity": 0.8,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "brexit-2016",
+      "date": "2016-06-23",
+      "outcome": "Leave",
+      "base_rates": [
+        0.51,
+        0.49
+      ],
+      "base_rate_note": "Final British Polling Council member polls were close, with a rough average of Remain 51.5 / Leave 48.5, while Betfair put Remain near 75%. Leave won 51.9% to 48.1%.",
+      "scenario": {
+        "title": "UK EU membership referendum (23 June 2016)",
+        "seed_text": "On 23 June 2016 voters in the United Kingdom decide whether to stay in the European Union or leave. The campaign focuses on trade, immigration, sovereignty and the economy. Final polls are close: late polls put Remain slightly ahead, while betting markets put Remain well ahead. Turnout and undecided voters are seen as key.",
+        "question": "Should the United Kingdom leave the European Union?",
+        "options": [
+          "Remain",
+          "Leave"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Emma",
+            "group": "Remain supporters",
+            "bio": "Teacher in Bristol who worries about trade and research funding if the UK leaves.",
+            "stance": 40,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Owen",
+            "group": "Remain supporters",
+            "bio": "Small exporter in Manchester who thinks staying in the single market protects jobs.",
+            "stance": 43,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Priya",
+            "group": "Leave supporters",
+            "bio": "Shop owner in Leeds who wants control over immigration and laws.",
+            "stance": 48,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Jack",
+            "group": "Leave supporters",
+            "bio": "Retired fitter in Newcastle who thinks the UK can trade globally outside the EU.",
+            "stance": 52,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Sofia",
+            "group": "undecided voters",
+            "bio": "Student in London who says the economy and immigration both matter and has not decided.",
+            "stance": 57,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Daniel",
+            "group": "undecided voters",
+            "bio": "Nurse in Cardiff who dislikes both campaigns and may vote on turnout worries.",
+            "stance": 60,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "us-president-2016",
+      "date": "2016-11-08",
+      "outcome": "Donald Trump",
+      "base_rates": [
+        0.714,
+        0.286
+      ],
+      "base_rate_note": "FiveThirtyEight final forecast: Clinton 71.4%, Trump 28.6%. Trump won 304-227 electoral votes while Clinton won the popular vote by about 2.1 points.",
+      "scenario": {
+        "title": "US presidential election (8 November 2016)",
+        "seed_text": "On 8 November 2016 voters choose between Democrat Hillary Clinton and Republican Donald Trump. Polls give Clinton a lead in the national popular vote, and forecasts give her an edge in the Electoral College, while Trump is counting on swing states and high turnout among white working-class voters. The race has been marked by debates over email use, trade, immigration and temperament.",
+        "question": "Who wins the 2016 US presidential election?",
+        "options": [
+          "Hillary Clinton",
+          "Donald Trump"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Grace",
+            "group": "Clinton supporters",
+            "bio": "Office manager in Philadelphia who trusts polls and thinks experience matters.",
+            "stance": 40,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Marcus",
+            "group": "Clinton supporters",
+            "bio": "Teacher in Atlanta who worries about Trump's temperament and vote turnout.",
+            "stance": 43,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Cole",
+            "group": "Trump supporters",
+            "bio": "Factory worker in Ohio who says trade deals cost local jobs.",
+            "stance": 48,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Brenda",
+            "group": "Trump supporters",
+            "bio": "Small business owner in Florida who wants lower taxes and tighter borders.",
+            "stance": 52,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Ravi",
+            "group": "undecided voters",
+            "bio": "Graduate student in Nevada who dislikes both candidates and may skip the vote.",
+            "stance": 57,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Lena",
+            "group": "undecided voters",
+            "bio": "Retired postal worker in Michigan who thinks the polls may miss Trump voters.",
+            "stance": 60,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "us-president-2020",
+      "date": "2020-11-03",
+      "outcome": "Joe Biden",
+      "base_rates": [
+        0.89,
+        0.11
+      ],
+      "base_rate_note": "FiveThirtyEight final forecast: Biden 89%, Trump 10% (rounding and tie). Biden won 306-232 electoral votes and beat Trump by about 4.5 points nationally.",
+      "scenario": {
+        "title": "US presidential election (3 November 2020)",
+        "seed_text": "On 3 November 2020 President Donald Trump faces former Vice President Joe Biden. Polls give Biden a wide national lead and leads in most swing states; forecasts put Biden well ahead in the Electoral College. The campaign is shaped by the COVID-19 pandemic, economy, race and mail-in voting. Trump's team argues polls undercount his voters.",
+        "question": "Who wins the 2020 US presidential election?",
+        "options": [
+          "Joe Biden",
+          "Donald Trump"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Hannah",
+            "group": "Biden supporters",
+            "bio": "Public health nurse in Wisconsin who thinks the pandemic response is the main issue.",
+            "stance": 40,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Andre",
+            "group": "Biden supporters",
+            "bio": "Union electrician in Pennsylvania who wants steady jobs and normal government.",
+            "stance": 43,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Dale",
+            "group": "Trump supporters",
+            "bio": "Farmer in Iowa who backs Trump's trade aid and dislikes lockdowns.",
+            "stance": 48,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Tina",
+            "group": "Trump supporters",
+            "bio": "Realtor in Arizona who worries about taxes and border security.",
+            "stance": 52,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Kevin",
+            "group": "undecided voters",
+            "bio": "Delivery driver in Florida who voted Obama then Trump and is unsure.",
+            "stance": 57,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Maya",
+            "group": "undecided voters",
+            "bio": "College student in Georgia who will vote for the first time and dislikes both.",
+            "stance": 60,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "us-president-2024",
+      "date": "2024-11-05",
+      "outcome": "Donald Trump",
+      "base_rates": [
+        0.5,
+        0.5
+      ],
+      "base_rate_note": "FiveThirtyEight final forecast was 50-49 and Silver Bulletin 50.0-49.99 for Harris vs Trump. Trump won 312-226 electoral votes and the popular vote by about 1.5 points.",
+      "scenario": {
+        "title": "US presidential election (5 November 2024)",
+        "seed_text": "On 5 November 2024 Vice President Kamala Harris faces former President Donald Trump. Final national polls show a near tie, with Harris about 1 to 2 points ahead in the popular vote, while forecasts call the Electoral College a coin flip and swing states are within the margin of error. The campaign focuses on inflation, immigration, abortion, democracy and turnout.",
+        "question": "Who wins the 2024 US presidential election?",
+        "options": [
+          "Kamala Harris",
+          "Donald Trump"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Nia",
+            "group": "Harris supporters",
+            "bio": "High-school teacher in Detroit who volunteers for turnout.",
+            "stance": 40,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Luis",
+            "group": "Harris supporters",
+            "bio": "Nurse in Phoenix who thinks abortion rights are on the ballot.",
+            "stance": 43,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Brett",
+            "group": "Trump supporters",
+            "bio": "Welder in Erie who says the cost of living was better under Trump.",
+            "stance": 48,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Carla",
+            "group": "Trump supporters",
+            "bio": "Ranch owner in Texas who wants tighter immigration enforcement.",
+            "stance": 52,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Sam",
+            "group": "undecided voters",
+            "bio": "Logistics worker in Milwaukee who dislikes both campaigns.",
+            "stance": 57,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Dana",
+            "group": "undecided voters",
+            "bio": "Retired librarian in North Carolina who plans to trust the final polls.",
+            "stance": 60,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "uk-election-2019",
+      "date": "2019-12-12",
+      "outcome": "Conservative Party wins an overall majority",
+      "base_rates": [
+        0.85,
+        0.15
+      ],
+      "base_rate_note": "Final polls averaged Conservatives 43 / Labour 34; Elections Etc final forecasts expected about 341 Conservative seats and all included a majority. The Conservatives won 365 seats, a majority of 80.",
+      "scenario": {
+        "title": "UK general election (12 December 2019)",
+        "seed_text": "On 12 December 2019 UK voters elect a parliament. Final polls put the Conservatives around 43% and Labour around 33%, with the Liberal Democrats on 12%. Seat forecasts all point to a Conservative overall majority, though some are smaller than others. Brexit, the NHS and trust in party leaders dominate the campaign.",
+        "question": "Do the Conservatives win an overall majority?",
+        "options": [
+          "Conservative Party wins an overall majority",
+          "No overall majority"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Rachel",
+            "group": "Conservative voters",
+            "bio": "Bookkeeper in Kent who wants the Brexit vote delivered.",
+            "stance": 40,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Graham",
+            "group": "Conservative voters",
+            "bio": "Retired engineer in Lincolnshire who says a stable majority is needed.",
+            "stance": 43,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Amira",
+            "group": "Labour voters",
+            "bio": "NHS radiographer in Liverpool who says public services are underfunded.",
+            "stance": 48,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Ben",
+            "group": "Labour voters",
+            "bio": "Bus driver in Leeds who distrusts the Conservatives on pay.",
+            "stance": 52,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Claire",
+            "group": "undecided voters",
+            "bio": "Furniture restorer in Yorkshire who dislikes Johnson but worries about Labour spending.",
+            "stance": 57,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Tom",
+            "group": "undecided voters",
+            "bio": "Student in Bristol who might vote Labour or Liberal Democrat to stop Brexit.",
+            "stance": 60,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "uk-election-2024",
+      "date": "2024-07-04",
+      "outcome": "Labour Party wins an overall majority",
+      "base_rates": [
+        0.95,
+        0.05
+      ],
+      "base_rate_note": "Final poll average Labour 38.6 / Conservatives 21.4; forecasts expected a large Labour majority. Labour won 411 seats, a majority of 174.",
+      "scenario": {
+        "title": "UK general election (4 July 2024)",
+        "seed_text": "On 4 July 2024 UK voters elect a parliament. Final polls put Labour around 39% and the Conservatives around 21%, with the Liberal Democrats, Reform UK, Greens and SNP also competing. Polls and seat forecasts point to a large Labour majority; the Conservatives warn against unchecked power while Labour promises change and stability.",
+        "question": "Does the Labour Party win an overall majority?",
+        "options": [
+          "Labour Party wins an overall majority",
+          "No overall majority"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Megan",
+            "group": "Labour voters",
+            "bio": "Care worker in Swansea who says the NHS needs reform.",
+            "stance": 40,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Rashid",
+            "group": "Labour voters",
+            "bio": "Accountant in London who thinks the Conservative government is exhausted.",
+            "stance": 43,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Edward",
+            "group": "Conservative voters",
+            "bio": "Farmer in Norfolk who worries about taxes and rural services.",
+            "stance": 48,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Fiona",
+            "group": "Conservative voters",
+            "bio": "Hotel owner in Edinburgh who dislikes the SNP and doubts Labour.",
+            "stance": 52,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Jay",
+            "group": "undecided voters",
+            "bio": "Warehouse worker in the Midlands who is unsure whether to vote Reform or Labour.",
+            "stance": 57,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Nora",
+            "group": "undecided voters",
+            "bio": "Teacher in Manchester who wants change but doubts big promises.",
+            "stance": 60,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "brazil-2022-runoff",
+      "date": "2022-10-30",
+      "outcome": "Luiz Inacio Lula da Silva",
+      "base_rates": [
+        0.52,
+        0.48
+      ],
+      "base_rate_note": "Final Datafolha poll: Lula 52 / Bolsonaro 48 in valid votes; Ipec had 54-46. Lula won 50.9% to 49.1%.",
+      "scenario": {
+        "title": "Brazil presidential runoff (30 October 2022)",
+        "seed_text": "On 30 October 2022 Brazilians vote in the second round of the presidential election between former president Luiz Inacio Lula da Silva of the Workers' Party and President Jair Bolsonaro of the Liberal Party. Final polls put Lula ahead 52% to 48% of valid votes, within the margin of error. The campaign focuses on the economy, poverty, democracy and religious and family issues.",
+        "question": "Who wins the 2022 Brazilian presidential runoff?",
+        "options": [
+          "Luiz Inacio Lula da Silva",
+          "Jair Bolsonaro"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Rosa",
+            "group": "Lula supporters",
+            "bio": "Nurse in Recife who says social programs helped her family.",
+            "stance": 40,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Carlos",
+            "group": "Lula supporters",
+            "bio": "Metalworker in Sao Paulo who wants higher wages and stronger unions.",
+            "stance": 43,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Ana",
+            "group": "Bolsonaro supporters",
+            "bio": "Bakery owner in Rio de Janeiro who worries about crime and family values.",
+            "stance": 48,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Marco",
+            "group": "Bolsonaro supporters",
+            "bio": "Farmer in Mato Grosso who backs Bolsonaro's business policies.",
+            "stance": 52,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Juliana",
+            "group": "undecided voters",
+            "bio": "Student in Belo Horizonte who says both candidates are flawed.",
+            "stance": 57,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Paulo",
+            "group": "undecided voters",
+            "bio": "Taxi driver in Salvador who cares most about fuel prices and safety.",
+            "stance": 60,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "france-2022-runoff",
+      "date": "2022-04-24",
+      "outcome": "Emmanuel Macron",
+      "base_rates": [
+        0.56,
+        0.44
+      ],
+      "base_rate_note": "Final YouGov/DataPraxis poll: Macron 56 / Le Pen 44. Official result: Macron 58.55% to 41.45%.",
+      "scenario": {
+        "title": "French presidential runoff (24 April 2022)",
+        "seed_text": "On 24 April 2022 French voters choose between President Emmanuel Macron and National Rally leader Marine Le Pen. Final polls put Macron ahead about 56% to 44%, a narrower lead than in 2017. The campaign focuses on purchasing power, pensions, immigration, the war in Ukraine and Le Pen's ties to Russia.",
+        "question": "Who wins the 2022 French presidential runoff?",
+        "options": [
+          "Emmanuel Macron",
+          "Marine Le Pen"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Louis",
+            "group": "Macron supporters",
+            "bio": "Economist in Lyon who thinks Macron's EU stance is important.",
+            "stance": 40,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Camille",
+            "group": "Macron supporters",
+            "bio": "Teacher in Nantes who fears a far-right win.",
+            "stance": 43,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Thierry",
+            "group": "Le Pen supporters",
+            "bio": "Factory supervisor in northern France who says wages have not kept up.",
+            "stance": 48,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Nathalie",
+            "group": "Le Pen supporters",
+            "bio": "Cafe owner in Provence who wants tighter immigration rules.",
+            "stance": 52,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Hugo",
+            "group": "undecided voters",
+            "bio": "Student in Toulouse who rejects both candidates.",
+            "stance": 57,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Claire",
+            "group": "undecided voters",
+            "bio": "Nurse in Strasbourg who leans left but may abstain.",
+            "stance": 60,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "chile-2022-constitution",
+      "date": "2022-09-04",
+      "outcome": "Reject",
+      "base_rates": [
+        0.47,
+        0.53
+      ],
+      "base_rate_note": "Final Cadem poll: Reject 52.9 / Approve 47.1; AtlasIntel had Reject 58.1. Reject won 61.9% to 38.1%.",
+      "scenario": {
+        "title": "Chile constitutional referendum (4 September 2022)",
+        "seed_text": "On 4 September 2022 Chileans vote on a new constitution drafted by an elected convention. The proposal would replace the 1980 constitution and expand social rights, indigenous recognition and environmental rules. Final polls put Reject ahead about 53% to 47%, though polling in Chile faces uncertainty after an earlier legal ban on polls.",
+        "question": "Do Chilean voters approve the proposed new constitution?",
+        "options": [
+          "Approve",
+          "Reject"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Valentina",
+            "group": "Approve supporters",
+            "bio": "Teacher in Valparaiso who wants social rights guaranteed.",
+            "stance": 40,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Mateo",
+            "group": "Approve supporters",
+            "bio": "Student in Santiago who sees the new charter as a break with the Pinochet era.",
+            "stance": 43,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Carolina",
+            "group": "Reject supporters",
+            "bio": "Small business owner in Concepcion who worries about property rights.",
+            "stance": 48,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Jorge",
+            "group": "Reject supporters",
+            "bio": "Economist in Antofagasta who thinks the draft is too long and uncertain.",
+            "stance": 52,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Sofia",
+            "group": "undecided voters",
+            "bio": "Nurse in La Serena who supports reform but fears instability.",
+            "stance": 57,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Diego",
+            "group": "undecided voters",
+            "bio": "Bus driver in Temuco who says politicians are not trusted.",
+            "stance": 60,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "kansas-2022-abortion",
+      "date": "2022-08-02",
+      "outcome": "No",
+      "base_rates": [
+        0.52,
+        0.48
+      ],
+      "base_rate_note": "A July Co/efficient poll had Yes 47%, No 43%, unsure 10% (undecided split evenly here). No won 58.97% to 41.03%.",
+      "scenario": {
+        "title": "Kansas abortion constitutional amendment (2 August 2022)",
+        "seed_text": "On 2 August 2022 Kansas voters decide on a state constitutional amendment called 'Value Them Both'. The amendment would let the legislature regulate abortion. Supporters say it restores democratic power and allows limits; opponents say it could lead to a near-total ban. A July Co/efficient poll showed 47% Yes, 43% No and 10% unsure.",
+        "question": "Do Kansas voters approve the amendment removing abortion rights from the state constitution?",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Hannah",
+            "group": "Yes supporters",
+            "bio": "Church volunteer in Wichita who wants abortion restrictions.",
+            "stance": 40,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Mark",
+            "group": "Yes supporters",
+            "bio": "Farmer in western Kansas who says the amendment protects life.",
+            "stance": 43,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Elena",
+            "group": "No supporters",
+            "bio": "Nurse in Lawrence who worries about women's health care.",
+            "stance": 48,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Derek",
+            "group": "No supporters",
+            "bio": "IT worker in Overland Park who thinks the wording goes too far.",
+            "stance": 52,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Lisa",
+            "group": "undecided voters",
+            "bio": "Mother of two in Topeka who dislikes abortion but worries about medical emergencies.",
+            "stance": 57,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Paul",
+            "group": "undecided voters",
+            "bio": "Retired teacher in Salina who says the ballot wording confused him.",
+            "stance": 60,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "australia-voice-2023",
+      "date": "2023-10-14",
+      "outcome": "No",
+      "base_rates": [
+        0.42,
+        0.58
+      ],
+      "base_rate_note": "Final Essential, Newspoll and YouGov polls put No about 57-60%. Official result: No 60.49% to Yes 39.51%, with No majorities in all six states.",
+      "scenario": {
+        "title": "Australian Indigenous Voice referendum (14 October 2023)",
+        "seed_text": "On 14 October 2023 Australians vote in a national referendum on recognising First Peoples in the constitution and establishing an Indigenous advisory body called the Voice. Final polls put No ahead about 58% to 42%. The campaign divides on whether the Voice will improve outcomes or entrench division and bureaucracy, and whether more detail should have been legislated first.",
+        "question": "Do Australians approve the Indigenous Voice to Parliament amendment?",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Grace",
+            "group": "Yes supporters",
+            "bio": "Community worker in Darwin who says local voices improve services.",
+            "stance": 40,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Noel",
+            "group": "Yes supporters",
+            "bio": "Lawyer in Melbourne who supports constitutional recognition.",
+            "stance": 43,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Shane",
+            "group": "No supporters",
+            "bio": "Miner in Queensland who says the Voice is unnecessary and divisive.",
+            "stance": 48,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Megan",
+            "group": "No supporters",
+            "bio": "Small business owner in Perth who wants practical spending instead.",
+            "stance": 52,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Liam",
+            "group": "undecided voters",
+            "bio": "Teacher in Adelaide who accepts the need for recognition but distrusts the model.",
+            "stance": 57,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Tanya",
+            "group": "undecided voters",
+            "bio": "Nurse in Hobart who thinks the debate has become toxic.",
+            "stance": 60,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "nz-election-2023",
+      "date": "2023-10-14",
+      "outcome": "National Party wins most seats",
+      "base_rates": [
+        0.78,
+        0.22
+      ],
+      "base_rate_note": "Final 1 News-Verian poll: National 37 / Labour 28; forecasts put National clearly first. National won 48 seats, Labour 34.",
+      "scenario": {
+        "title": "New Zealand general election (14 October 2023)",
+        "seed_text": "On 14 October 2023 New Zealand voters elect a parliament under MMP. Final polls put National around 37% and Labour around 28%, with the Greens, ACT and NZ First competing for seats. National is expected to win the most seats, but coalition arithmetic with ACT and NZ First is uncertain. Cost of living, crime, housing and health dominate the campaign.",
+        "question": "Which party wins the most seats in the 2023 New Zealand general election?",
+        "options": [
+          "National Party wins most seats",
+          "Labour Party wins most seats"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Kate",
+            "group": "National supporters",
+            "bio": "Dairy farmer near Hamilton who worries about costs and regulation.",
+            "stance": 40,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Andrew",
+            "group": "National supporters",
+            "bio": "Builder in Christchurch who wants lower taxes.",
+            "stance": 43,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Mere",
+            "group": "Labour supporters",
+            "bio": "Teacher in Auckland who says health and education need investment.",
+            "stance": 48,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Hemi",
+            "group": "Labour supporters",
+            "bio": "Union organiser in Wellington who fears cuts to public services.",
+            "stance": 52,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Lucy",
+            "group": "undecided voters",
+            "bio": "Nurse in Dunedin who likes Labour policies but wants change.",
+            "stance": 57,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Tom",
+            "group": "undecided voters",
+            "bio": "Small business owner in Tauranga who is considering ACT or National.",
+            "stance": 60,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wc-2018-final",
+      "date": "2018-07-15",
+      "outcome": "France",
+      "base_rates": [
+        0.62,
+        0.38
+      ],
+      "base_rate_note": "Pre-match regulation odds: France -115, draw +220, Croatia +385 (Forbes). Splitting the draw evenly gives France about 61% to lift the trophy. France won 4-2.",
+      "scenario": {
+        "title": "FIFA World Cup 2018 final (15 July 2018)",
+        "seed_text": "On 15 July 2018 France play Croatia in the World Cup final in Moscow. France beat Belgium in the semi-final and have a young squad led by Antoine Griezmann and Kylian Mbappe. Croatia reached their first final after extra time against England and Russia. Pre-match odds make France clear favourites, with Croatia the underdog.",
+        "question": "Which team wins the 2018 FIFA World Cup final?",
+        "options": [
+          "France",
+          "Croatia"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Pierre",
+            "group": "France fans",
+            "bio": "Student in Paris who thinks France's defence and pace are too strong.",
+            "stance": 40,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Sophie",
+            "group": "France fans",
+            "bio": "Teacher in Marseille who expects a France win.",
+            "stance": 43,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Ivan",
+            "group": "Croatia fans",
+            "bio": "Engineer in Zagreb who says Modric controls the midfield.",
+            "stance": 48,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Ana",
+            "group": "Croatia fans",
+            "bio": "Barman in Split who believes Croatia's extra-time wins prove their nerve.",
+            "stance": 52,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Lukas",
+            "group": "neutral fans",
+            "bio": "Football writer in Berlin who expects a close final.",
+            "stance": 57,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Maja",
+            "group": "neutral fans",
+            "bio": "Sports physio in Vienna who thinks France's depth is decisive.",
+            "stance": 60,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wc-2022-final",
+      "date": "2022-12-18",
+      "outcome": "Argentina",
+      "base_rates": [
+        0.52,
+        0.48
+      ],
+      "base_rate_note": "Pinnacle pre-final odds to lift the trophy had Argentina at 1.95 (-105), a slight favourite over France. Argentina won on penalties after a 3-3 draw.",
+      "scenario": {
+        "title": "FIFA World Cup 2022 final (18 December 2022)",
+        "seed_text": "On 18 December 2022 Argentina play France in the World Cup final in Doha. Argentina are led by Lionel Messi and reached the final after beating Croatia; France are the defending champions and beat Morocco. Pre-match odds are nearly even, with Argentina just favoured to lift the trophy after France had a virus in camp.",
+        "question": "Which team wins the 2022 FIFA World Cup final?",
+        "options": [
+          "Argentina",
+          "France"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Santiago",
+            "group": "Argentina fans",
+            "bio": "Student in Buenos Aires who says this is Messi's moment.",
+            "stance": 40,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Lucia",
+            "group": "Argentina fans",
+            "bio": "Teacher in Rosario who thinks Argentine fans will lift the team.",
+            "stance": 43,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Julien",
+            "group": "France fans",
+            "bio": "Bank worker in Lyon who says Mbappe and Giroud are too strong.",
+            "stance": 48,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Claire",
+            "group": "France fans",
+            "bio": "Nurse in Paris who expects France to defend their title.",
+            "stance": 52,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Karim",
+            "group": "neutral fans",
+            "bio": "Student in Montreal who watches both sides and expects extra time.",
+            "stance": 57,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Nora",
+            "group": "neutral fans",
+            "bio": "Coach in Madrid who thinks Argentina have the better midfield.",
+            "stance": 60,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "euro-2024-final",
+      "date": "2024-07-14",
+      "outcome": "Spain",
+      "base_rates": [
+        0.58,
+        0.42
+      ],
+      "base_rate_note": "Bookmaker odds to lift the trophy: Spain 8/11, England 13/10; OptaAnalyst gave Spain 60.4%. Normalising the bookmaker odds gives about Spain 58 / England 42. Spain won 2-1.",
+      "scenario": {
+        "title": "UEFA Euro 2024 final (14 July 2024)",
+        "seed_text": "On 14 July 2024 Spain play England in the Euro 2024 final in Berlin. Spain beat France and Germany on the way to the final and have won all six matches; England reached a second consecutive Euro final with late wins. Bookmakers make Spain slight favourites to lift the trophy.",
+        "question": "Which team wins Euro 2024?",
+        "options": [
+          "Spain",
+          "England"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Javier",
+            "group": "Spain fans",
+            "bio": "Teacher in Seville who says Spain's midfield controls games.",
+            "stance": 40,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Lucia",
+            "group": "Spain fans",
+            "bio": "Student in Madrid who thinks Lamine Yamal and Nico Williams are unstoppable.",
+            "stance": 43,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Harry",
+            "group": "England fans",
+            "bio": "Factory worker in Birmingham who says England finally have a winning habit.",
+            "stance": 48,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Emily",
+            "group": "England fans",
+            "bio": "Teacher in Manchester who believes Bellingham will decide it.",
+            "stance": 52,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Marco",
+            "group": "neutral fans",
+            "bio": "Coach in Milan who expects Spain to dominate possession.",
+            "stance": 57,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Anna",
+            "group": "neutral fans",
+            "bio": "Sports journalist in Amsterdam who says England's defence has been shaky.",
+            "stance": 60,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "euro-2020-final",
+      "date": "2021-07-11",
+      "outcome": "Italy",
+      "base_rates": [
+        0.48,
+        0.52
+      ],
+      "base_rate_note": "Betfair odds to lift the trophy: England 1.93, Italy 2.10. Removing the exchange margin gives about Italy 48 / England 52. Italy won on penalties after a 1-1 draw.",
+      "scenario": {
+        "title": "UEFA Euro 2020 final (11 July 2021)",
+        "seed_text": "On 11 July 2021 Italy play England in the Euro 2020 final at Wembley Stadium. Italy beat Spain on penalties in the semi-final and have a long unbeaten run; England beat Denmark in extra time and play at home. Betfair odds to lift the trophy are very close, with England a marginal favourite.",
+        "question": "Which team wins Euro 2020?",
+        "options": [
+          "Italy",
+          "England"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Marco",
+            "group": "Italy fans",
+            "bio": "Waiter in Naples who says Italy's defence and teamwork will win.",
+            "stance": 40,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Giulia",
+            "group": "Italy fans",
+            "bio": "Student in Rome who thinks England's home pressure will hurt them.",
+            "stance": 43,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Jack",
+            "group": "England fans",
+            "bio": "Teacher in London who says football is coming home.",
+            "stance": 48,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Chloe",
+            "group": "England fans",
+            "bio": "Call centre worker in Newcastle who trusts England's home crowd.",
+            "stance": 52,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Lukas",
+            "group": "neutral fans",
+            "bio": "Coach in Munich who expects a tactical, low-scoring final.",
+            "stance": 57,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Sara",
+            "group": "neutral fans",
+            "bio": "Sports reporter in Stockholm who thinks Italy's midfield is better.",
+            "stance": 60,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ucl-2021-final",
+      "date": "2021-05-29",
+      "outcome": "Chelsea",
+      "base_rates": [
+        0.67,
+        0.33
+      ],
+      "base_rate_note": "Pre-match odds to lift the trophy: Manchester City 4/11, Chelsea 7/4; normalising gives about City 67 / Chelsea 33. Chelsea won 1-0.",
+      "scenario": {
+        "title": "UEFA Champions League 2021 final (29 May 2021)",
+        "seed_text": "On 29 May 2021 Manchester City play Chelsea in the Champions League final in Porto. City are chasing their first European Cup and won the Premier League; Chelsea have beaten City twice since Thomas Tuchel took over. Bookmakers make City clear favourites to lift the trophy.",
+        "question": "Which team wins the 2021 Champions League final?",
+        "options": [
+          "Manchester City",
+          "Chelsea"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Kieran",
+            "group": "Manchester City fans",
+            "bio": "Engineer in Manchester who says City's squad depth is too much.",
+            "stance": 40,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Sam",
+            "group": "Manchester City fans",
+            "bio": "Student in Leeds who expects Guardiola to finally win the Champions League.",
+            "stance": 43,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Nina",
+            "group": "Chelsea fans",
+            "bio": "Teacher in London who says Tuchel has found a way to beat City.",
+            "stance": 48,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Jake",
+            "group": "Chelsea fans",
+            "bio": "Pub owner in Bristol who thinks Chelsea's counter-attack will work.",
+            "stance": 52,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Marta",
+            "group": "neutral fans",
+            "bio": "Analyst in Lisbon who expects a tight final with few goals.",
+            "stance": 57,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Ivan",
+            "group": "neutral fans",
+            "bio": "Football writer in Prague who says City's defence can be exposed.",
+            "stance": 60,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rugby-2019-final",
+      "date": "2019-11-02",
+      "outcome": "South Africa",
+      "base_rates": [
+        0.64,
+        0.36
+      ],
+      "base_rate_note": "Pre-final odds: England 8/15, South Africa 7/4 (Skybet). Normalising gives England about 64 / South Africa 36. South Africa won 32-12.",
+      "scenario": {
+        "title": "Rugby World Cup 2019 final (2 November 2019)",
+        "seed_text": "On 2 November 2019 England play South Africa in the Rugby World Cup final in Yokohama. England beat New Zealand in the semi-final and South Africa beat Wales. England are clear favourites with bookmakers after their semi-final performance, while South Africa rely on defence and set pieces.",
+        "question": "Which team wins the 2019 Rugby World Cup final?",
+        "options": [
+          "England",
+          "South Africa"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Oliver",
+            "group": "England fans",
+            "bio": "Teacher in Bath who says England's semi-final was their best match in years.",
+            "stance": 40,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Ben",
+            "group": "England fans",
+            "bio": "Amateur player in Newcastle who thinks England's forwards are dominant.",
+            "stance": 43,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Pieter",
+            "group": "South Africa fans",
+            "bio": "Farmer near Pretoria who says the Springboks' defence wins finals.",
+            "stance": 48,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Thabo",
+            "group": "South Africa fans",
+            "bio": "Teacher in Johannesburg who believes South Africa's power will surprise England.",
+            "stance": 52,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "James",
+            "group": "neutral fans",
+            "bio": "Analyst in Auckland who expects a tight forward battle.",
+            "stance": 57,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Fiona",
+            "group": "neutral fans",
+            "bio": "Sports reporter in Sydney who says England's set piece has been strong.",
+            "stance": 60,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "cricket-2023-final",
+      "date": "2023-11-19",
+      "outcome": "Australia",
+      "base_rates": [
+        0.68,
+        0.32
+      ],
+      "base_rate_note": "Pre-final odds via Sportsbet: India $1.40, Australia $2.90; normalising gives about India 68 / Australia 32. Australia won by six wickets.",
+      "scenario": {
+        "title": "ICC Cricket World Cup 2023 final (19 November 2023)",
+        "seed_text": "On 19 November 2023 India play Australia in the Cricket World Cup final in Ahmedabad. India have won all ten matches and are strong favourites, with Virat Kohli and Mohammed Shami in form. Australia lost their first two games but have improved, with Travis Head and Glenn Maxwell dangerous. Bookmakers make India clear favourites.",
+        "question": "Which team wins the 2023 Cricket World Cup final?",
+        "options": [
+          "India",
+          "Australia"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Arjun",
+            "group": "India fans",
+            "bio": "Engineer in Ahmedabad who says India have been unbeatable at home.",
+            "stance": 40,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Priya",
+            "group": "India fans",
+            "bio": "Student in Mumbai who expects Kohli to score a big hundred.",
+            "stance": 43,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Liam",
+            "group": "Australia fans",
+            "bio": "Farmer in Victoria who says Australia peak in finals.",
+            "stance": 48,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Mia",
+            "group": "Australia fans",
+            "bio": "Teacher in Sydney who thinks Travis Head can handle the spin.",
+            "stance": 52,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Ravi",
+            "group": "neutral fans",
+            "bio": "Cricket coach in Colombo who warns that finals are unpredictable.",
+            "stance": 57,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Emma",
+            "group": "neutral fans",
+            "bio": "Sports reporter in Wellington who says Australia's experience matters.",
+            "stance": 60,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "superbowl-lvii-2023",
+      "date": "2023-02-12",
+      "outcome": "Kansas City Chiefs",
+      "base_rates": [
+        0.48,
+        0.52
+      ],
+      "base_rate_note": "Closing moneyline: Eagles -120, Chiefs +100; normalising gives about Chiefs 48 / Eagles 52. The Chiefs won 38-35.",
+      "scenario": {
+        "title": "Super Bowl LVII (12 February 2023)",
+        "seed_text": "On 12 February 2023 the Kansas City Chiefs face the Philadelphia Eagles in Super Bowl LVII in Glendale, Arizona. The Eagles are slight favourites after a strong regular season, while the Chiefs have Patrick Mahomes at quarterback and more recent Super Bowl experience. The spread is Eagles -1.5 and the total is 51.5.",
+        "question": "Which team wins Super Bowl LVII?",
+        "options": [
+          "Kansas City Chiefs",
+          "Philadelphia Eagles"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Caleb",
+            "group": "Chiefs fans",
+            "bio": "Teacher in Kansas City who says Mahomes wins close games.",
+            "stance": 40,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Megan",
+            "group": "Chiefs fans",
+            "bio": "Nurse in Wichita who trusts Andy Reid's game plan.",
+            "stance": 43,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Joe",
+            "group": "Eagles fans",
+            "bio": "Construction worker in Philadelphia who says the Eagles' pass rush is too strong.",
+            "stance": 48,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Dana",
+            "group": "Eagles fans",
+            "bio": "Bartender in Allentown who thinks Jalen Hurts will control the game.",
+            "stance": 52,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Marcus",
+            "group": "neutral fans",
+            "bio": "Sports writer in Dallas who expects a high-scoring game.",
+            "stance": 57,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Ella",
+            "group": "neutral fans",
+            "bio": "Coach in Phoenix who says Super Bowl experience favours Kansas City.",
+            "stance": 60,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "superbowl-lviii-2024",
+      "date": "2024-02-11",
+      "outcome": "Kansas City Chiefs",
+      "base_rates": [
+        0.46,
+        0.54
+      ],
+      "base_rate_note": "Closing moneyline: 49ers -130, Chiefs +110; normalising gives about Chiefs 46 / 49ers 54. The Chiefs won 25-22 in overtime.",
+      "scenario": {
+        "title": "Super Bowl LVIII (11 February 2024)",
+        "seed_text": "On 11 February 2024 the Kansas City Chiefs face the San Francisco 49ers in Super Bowl LVIII in Las Vegas. The 49ers are slight favourites with an offence led by Christian McCaffrey and Brock Purdy, while the Chiefs are defending champions and have Patrick Mahomes. The 49ers are favoured by 2 points.",
+        "question": "Which team wins Super Bowl LVIII?",
+        "options": [
+          "Kansas City Chiefs",
+          "San Francisco 49ers"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Tyler",
+            "group": "Chiefs fans",
+            "bio": "Warehouse manager in St Louis who says Mahomes always finds a way.",
+            "stance": 40,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Rachel",
+            "group": "Chiefs fans",
+            "bio": "Teacher in Topeka who says the Chiefs' defence is underrated.",
+            "stance": 43,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Nick",
+            "group": "49ers fans",
+            "bio": "Software worker in San Jose who says McCaffrey gives the 49ers an edge.",
+            "stance": 48,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Sofia",
+            "group": "49ers fans",
+            "bio": "Teacher in Sacramento who trusts Purdy and Shanahan.",
+            "stance": 52,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Chris",
+            "group": "neutral fans",
+            "bio": "Coach in Seattle who expects a close, physical game.",
+            "stance": 57,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Tara",
+            "group": "neutral fans",
+            "bio": "Sports reporter in Las Vegas who says the Chiefs' playoff experience matters.",
+            "stance": 60,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "oscars-2024-best-picture",
+      "date": "2024-03-10",
+      "outcome": "Yes",
+      "base_rates": [
+        0.97,
+        0.03
+      ],
+      "base_rate_note": "Pre-ceremony Best Picture odds: Oppenheimer -3300 at Oddschecker (about 97% implied) and 1/50 at some bookmakers. Oppenheimer won Best Picture.",
+      "scenario": {
+        "title": "96th Academy Awards Best Picture (10 March 2024)",
+        "seed_text": "On 10 March 2024 the Academy of Motion Picture Arts and Sciences announces the Best Picture winner. Christopher Nolan's Oppenheimer leads with 13 nominations after a strong awards season, including wins at the Golden Globes and Producers Guild Awards. Bookmakers make Oppenheimer a heavy favourite to win Best Picture.",
+        "question": "Does Oppenheimer win Best Picture at the 2024 Oscars?",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Ava",
+            "group": "Oppenheimer supporters",
+            "bio": "Film student in Los Angeles who says Oppenheimer's scale and craft are unmatched.",
+            "stance": 40,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Noah",
+            "group": "Oppenheimer supporters",
+            "bio": "Cinema manager in Chicago who thinks Nolan is overdue.",
+            "stance": 43,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Maya",
+            "group": "sceptics",
+            "bio": "Critic in New York who thinks Poor Things or The Zone of Interest could upset.",
+            "stance": 48,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Ethan",
+            "group": "sceptics",
+            "bio": "Screenwriter in Toronto who dislikes Oppenheimer's length and treatment of women.",
+            "stance": 52,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Chloe",
+            "group": "neutral viewers",
+            "bio": "Festival programmer in Cannes who says awards seasons still have surprises.",
+            "stance": 57,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Sam",
+            "group": "neutral viewers",
+            "bio": "Teacher in Boston who plans to watch all the nominees.",
+            "stance": 60,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

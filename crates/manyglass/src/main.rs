@@ -22,6 +22,7 @@ USAGE:
   manyglass run <scenario.json> [options]
   manyglass fork <run-id> --at-round K --event TEXT [--source NAME] [options]
   manyglass chat <run-id> [--agent NAME|INDEX] [--message TEXT] [options]
+  manyglass score --events FILE [--runs N] [options]
   manyglass list [--data DIR]
   manyglass show <run-id> [--data DIR]
   manyglass export <run-id> --out <file> [--data DIR]
@@ -52,6 +53,9 @@ RUN OPTIONS:
   --source NAME               Fork: source label for the event (default: Breaking event)
   --agent NAME|INDEX          Chat: agent name or 1-based number (default: 1)
   --message TEXT              Chat: ask one question and exit; without it, chat until exit
+  --events FILE               Score: JSON file with dated events and known outcomes
+  --price-in USD              Score: price per 1M input tokens (for cost estimates)
+  --price-out USD             Score: price per 1M output tokens (for cost estimates)
   --data DIR                  Data directory (default: ./data or $MANYGLASS_DATA)
 
 SERVE OPTIONS:
@@ -90,6 +94,9 @@ const VALUE_FLAGS: &[&str] = &[
     "--source",
     "--agent",
     "--message",
+    "--events",
+    "--price-in",
+    "--price-out",
     "--data",
     "--out",
     "--port",
@@ -115,6 +122,7 @@ fn run() -> manyglass_core::Result<()> {
         "run" => cmd_run(&args[1..]),
         "fork" => cmd_fork(&args[1..]),
         "chat" => cmd_chat(&args[1..]),
+        "score" => cmd_score(&args[1..]),
         "list" => cmd_list(&args[1..]),
         "show" => cmd_show(&args[1..]),
         "export" => cmd_export(&args[1..]),
@@ -506,6 +514,69 @@ fn cmd_chat(args: &[String]) -> manyglass_core::Result<()> {
             Err(err) => eprintln!("error: {err}"),
         }
     }
+    Ok(())
+}
+
+fn parse_f32(args: &[String], name: &str) -> manyglass_core::Result<Option<f32>> {
+    match flag(args, name) {
+        None => Ok(None),
+        Some(text) => text
+            .parse::<f32>()
+            .map(Some)
+            .map_err(|_| Error::Invalid(format!("{name} must be a number, got {text}"))),
+    }
+}
+
+fn cmd_score(args: &[String]) -> manyglass_core::Result<()> {
+    let events_path =
+        flag(args, "--events").ok_or_else(|| Error::Invalid("--events FILE is required".into()))?;
+    let events = manyglass_core::EventSet::from_file(Path::new(&events_path))?;
+    let data = data_dir(args);
+    let backend = make_backend(args, &data)?;
+    if backend.name() == "scripted-test" {
+        eprintln!(
+            "note: using the scripted test backend. It writes fixed text and is not a real model."
+        );
+    }
+    let runs = parse_u64(args, "--runs")?.unwrap_or(3);
+    if runs == 0 || runs > 50 {
+        return Err(Error::Invalid(
+            "--runs must be from 1 to 50 for score".into(),
+        ));
+    }
+    let rounds = parse_u64(args, "--rounds")?.map(|r| r.min(u32::MAX as u64) as u32);
+    let price_in = parse_f32(args, "--price-in")?;
+    let price_out = parse_f32(args, "--price-out")?;
+    let summary = manyglass_core::score_events(
+        &events,
+        backend.as_ref(),
+        backend.as_ref(),
+        runs as u32,
+        rounds,
+        price_in,
+        price_out,
+    )?;
+    let markdown = manyglass_core::render_score_markdown(&summary);
+    let file = manyglass_core::ScoreFile {
+        markdown: markdown.clone(),
+        summary,
+    };
+    std::fs::create_dir_all(&data)?;
+    let scores_path = data.join("scores.json");
+    write_text_file(&scores_path, &file.to_json()?)?;
+    let scores_md = data.join("scores.md");
+    write_text_file(&scores_md, &markdown)?;
+    println!(
+        "Scores saved: {} and {}",
+        scores_path.display(),
+        scores_md.display()
+    );
+    if let Some(out) = flag(args, "--report") {
+        write_text_file(Path::new(&out), &markdown)?;
+        println!("Score report written: {out}");
+    }
+    println!();
+    print!("{markdown}");
     Ok(())
 }
 

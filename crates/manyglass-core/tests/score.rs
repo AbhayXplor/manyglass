@@ -1,0 +1,462 @@
+//! Scoring: metrics, probability parsing, counting, and end-to-end scoring.
+
+use manyglass_core::{
+    brier_score, brier_skill, calibration, log_loss, parse_probabilities, render_score_markdown,
+    score_events, top_choice, CompletionRequest, CompletionResponse, CountingModel, EventCase,
+    EventSet, Model, Result,
+};
+
+const EVENTS_EXAMPLE: &str = include_str!("../../../examples/events.json");
+
+#[track_caller]
+fn approx(a: f32, b: f32, tol: f32) {
+    assert!((a - b).abs() <= tol, "expected {b} +/- {tol}, got {a}");
+}
+
+#[test]
+fn metric_formulas_match_hand_values() {
+    assert_eq!(brier_score(&[1.0, 0.0], 0), 0.0);
+    assert_eq!(brier_score(&[0.0, 1.0], 0), 2.0);
+    approx(brier_score(&[0.5, 0.5], 0), 0.5, 1e-6);
+    approx(brier_score(&[0.7, 0.2, 0.1], 1), 0.49 + 0.64 + 0.01, 1e-6);
+
+    approx(log_loss(&[1.0, 0.0], 0), 0.0, 1e-6);
+    approx(
+        log_loss(&[0.0, 1.0], 0),
+        -manyglass_core::LOG_FLOOR.ln(),
+        1e-5,
+    );
+    approx(log_loss(&[0.2, 0.8], 0), -0.2_f32.ln(), 1e-5);
+    approx(log_loss(&[0.2, 0.8], 1), -0.8_f32.ln(), 1e-5);
+
+    assert_eq!(top_choice(&[0.2, 0.3, 0.3]), Some(1));
+    assert_eq!(top_choice(&[0.9, 0.05, 0.05]), Some(0));
+    assert_eq!(top_choice(&[]), None);
+
+    assert_eq!(brier_skill(0.25, 0.5), Some(0.5));
+    assert_eq!(brier_skill(1.0, 0.5), Some(-1.0));
+    assert_eq!(brier_skill(0.0, 0.0), None);
+}
+
+#[test]
+fn calibration_bins_and_ece_match_hand_values() {
+    // 0.1 -> bin 0 (0-0.2), predicted 0.1, observed 0.
+    // 0.9 -> bin 4 (0.8-1.0), count 2, mean 0.9, observed 1/2.
+    let cal = calibration(&[(0.9, true), (0.9, false), (0.1, false)]);
+    assert_eq!(cal.points, 3);
+    assert_eq!(cal.bins.len(), manyglass_core::CALIBRATION_BINS);
+    assert_eq!(cal.bins[0].count, 1);
+    approx(cal.bins[0].mean_predicted.unwrap(), 0.1, 1e-6);
+    approx(cal.bins[0].observed.unwrap(), 0.0, 1e-6);
+    // bin 1 is empty
+    assert_eq!(cal.bins[1].count, 0);
+    assert!(cal.bins[1].mean_predicted.is_none());
+    assert_eq!(cal.bins[4].count, 2);
+    approx(cal.bins[4].mean_predicted.unwrap(), 0.9, 1e-6);
+    approx(cal.bins[4].observed.unwrap(), 0.5, 1e-6);
+    approx(cal.ece, (1.0 / 3.0) * 0.1 + (2.0 / 3.0) * 0.4, 1e-5);
+
+    // 1.0 lands in the last bin; empty input has ECE 0.
+    let cal = calibration(&[(1.0, true)]);
+    assert_eq!(cal.bins[4].count, 1);
+    approx(cal.ece, 0.0, 1e-6);
+    let cal = calibration(&[]);
+    assert_eq!(cal.ece, 0.0);
+    assert_eq!(cal.points, 0);
+}
+
+#[test]
+fn parse_probabilities_accepts_common_shapes() {
+    assert_eq!(
+        parse_probabilities(r#"{"probabilities":[0.25,0.75]}"#, 2),
+        Some(vec![0.25, 0.75])
+    );
+    assert_eq!(
+        parse_probabilities("```json\n{\"probs\": [2, 6]}\n```", 2),
+        Some(vec![0.25, 0.75])
+    );
+    assert_eq!(parse_probabilities("[0.4, 0.6]", 2), Some(vec![0.4, 0.6]));
+    assert_eq!(
+        parse_probabilities(
+            "Sure, here you go: {\"probabilities\": [\"0.3\", \"0.7\"]} thanks",
+            2
+        ),
+        Some(vec![0.3, 0.7])
+    );
+    // Negatives clamp to zero, then normalize.
+    let probs = parse_probabilities("[3, 1]", 2).unwrap();
+    approx(probs[0], 0.75, 1e-6);
+    approx(probs[1], 0.25, 1e-6);
+    let probs = parse_probabilities("[-1, 2]", 2).unwrap();
+    approx(probs[0], 0.0, 1e-6);
+    approx(probs[1], 1.0, 1e-6);
+
+    // Rejections: wrong length, no numbers, all zero, garbage.
+    assert_eq!(parse_probabilities("[0.5, 0.25, 0.25]", 2), None);
+    assert_eq!(
+        parse_probabilities("{\"probabilities\": [\"a\", \"b\"]}", 2),
+        None
+    );
+    assert_eq!(parse_probabilities("[0, 0]", 2), None);
+    assert_eq!(parse_probabilities("I think A will win.", 2), None);
+    assert_eq!(parse_probabilities("[]", 2), None);
+    assert_eq!(
+        parse_probabilities("{\"probabilities\": [0.5, 0.5]}", 0),
+        None
+    );
+}
+
+#[test]
+fn counting_model_counts_calls_chars_tokens_and_time() {
+    struct Echo;
+    impl Model for Echo {
+        fn name(&self) -> &str {
+            "echo-test"
+        }
+        fn complete(&self, _request: &CompletionRequest) -> Result<CompletionResponse> {
+            Ok(CompletionResponse {
+                text: "ok done".into(),
+            })
+        }
+    }
+    let model = CountingModel::new(Echo);
+    assert_eq!(model.name(), "echo-test");
+    let request = CompletionRequest {
+        system: "sys".into(),
+        prompt: "1234".into(),
+        max_tokens: 10,
+        temperature: 0.0,
+        json_schema: None,
+    };
+    model.complete(&request).unwrap();
+    model.complete(&request).unwrap();
+    let usage = model.usage();
+    assert_eq!(usage.calls, 2);
+    assert_eq!(usage.prompt_chars, 14);
+    assert_eq!(usage.completion_chars, 14);
+    // 7 chars / 4 rounds up to 2 tokens per call.
+    assert_eq!(usage.approx_prompt_tokens, 4);
+    assert_eq!(usage.approx_completion_tokens, 4);
+    assert!(usage.elapsed_ms < 60_000);
+    assert_eq!(usage.cost_usd(None, None), None);
+    let cost = usage.cost_usd(Some(1.0), Some(2.0)).unwrap();
+    // 4 tokens * $1/M + 4 tokens * $2/M = $0.000012
+    approx(cost, 0.000012, 1e-9);
+}
+
+struct CrowdModel;
+
+impl Model for CrowdModel {
+    fn name(&self) -> &str {
+        "fake-crowd"
+    }
+    fn complete(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
+        assert!(request.json_schema.is_some(), "crowd gets an action schema");
+        Ok(CompletionResponse {
+            text: r#"{"action":"post","target":null,"delta":0,"why":"stays","text":"No change from me."}"#
+                .into(),
+        })
+    }
+}
+
+struct BigModel {
+    reply: String,
+}
+
+impl Model for BigModel {
+    fn name(&self) -> &str {
+        "fake-big"
+    }
+    fn complete(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
+        assert!(request.system.contains("forecaster"), "{}", request.system);
+        assert!(request.prompt.contains("Question:"), "{}", request.prompt);
+        assert!(request.prompt.contains("Options:"), "{}", request.prompt);
+        assert!(request.json_schema.is_none());
+        Ok(CompletionResponse {
+            text: self.reply.clone(),
+        })
+    }
+}
+
+fn scenario_json(title: &str, outcome: &str, stance: f32) -> EventCase {
+    serde_json::from_str(&format!(
+        r#"{{
+          "id": "{title}",
+          "date": "2024-01-01",
+          "outcome": "{outcome}",
+          "base_rates": [0.5, 0.5],
+          "base_rate_note": "even odds",
+          "scenario": {{
+            "title": "{title}",
+            "seed_text": "A tiny test event.",
+            "question": "Which option?",
+            "options": ["A", "B"],
+            "rounds": 1,
+            "agents": [
+              {{ "name": "A1", "group": "g", "stance": {stance}, "activity": 1.0 }},
+              {{ "name": "A2", "group": "g", "stance": {stance}, "activity": 1.0 }},
+              {{ "name": "A3", "group": "g", "stance": {stance}, "activity": 1.0 }},
+              {{ "name": "A4", "group": "g", "stance": {stance}, "activity": 1.0 }}
+            ]
+          }}
+        }}"#
+    ))
+    .unwrap()
+}
+
+fn two_events() -> EventSet {
+    EventSet {
+        name: "Test set".into(),
+        notes: "Two tiny events.".into(),
+        events: vec![
+            scenario_json("event-a", "A", 20.0),
+            // Outcome A, but agents sit at 80, so the crowd picks B.
+            scenario_json("event-b", "A", 80.0),
+        ],
+    }
+}
+
+#[test]
+fn score_events_end_to_end_with_fake_models() {
+    let events = two_events();
+    let crowd = CrowdModel;
+    let big = BigModel {
+        reply: r#"{"probabilities":[0.2,0.8]}"#.into(),
+    };
+    let summary = score_events(&events, &crowd, &big, 2, None, Some(1.0), Some(2.0)).unwrap();
+
+    assert_eq!(summary.event_count, 2);
+    assert_eq!(summary.model, "fake-crowd");
+    assert_eq!(summary.runs, 2);
+
+    // Event A: outcome index 0, crowd probs [1, 0].
+    let a = &summary.events[0];
+    assert_eq!(a.outcome_index, 0);
+    assert_eq!(a.crowd_probs, vec![1.0, 0.0]);
+    assert_eq!(a.crowd_top.as_deref(), Some("A"));
+    assert!(a.crowd_correct);
+    approx(a.crowd_brier, 0.0, 1e-6);
+    approx(a.crowd_log_loss, 0.0, 1e-6);
+    assert_eq!(a.big_probs, vec![0.2, 0.8]);
+    assert_eq!(a.big_top.as_deref(), Some("B"));
+    assert!(!a.big_correct);
+    assert_eq!(a.base_top.as_deref(), Some("A"));
+    assert!(a.base_correct);
+    assert!(!a.big_fallback);
+    approx(a.big_brier, 1.28, 1e-5);
+    approx(a.big_log_loss, -0.2_f32.ln(), 1e-5);
+    approx(a.base_brier, 0.5, 1e-6);
+    assert_eq!(a.crowd_skill, Some(1.0));
+    approx(a.big_skill.unwrap(), 1.0 - 1.28 / 0.5, 1e-5);
+    assert_eq!(a.crowd_runs, 2);
+    // 4 agents * 1 round * 2 seeds = 8 crowd calls; 1 big call.
+    assert_eq!(a.crowd_usage.calls, 8);
+    assert_eq!(a.big_usage.calls, 1);
+
+    // Event B: outcome index 0, crowd picks B, so crowd Brier is 2.0.
+    let b = &summary.events[1];
+    assert_eq!(b.outcome_index, 0);
+    assert_eq!(b.crowd_probs, vec![0.0, 1.0]);
+    assert_eq!(b.crowd_top.as_deref(), Some("B"));
+    assert!(!b.crowd_correct);
+    approx(b.crowd_brier, 2.0, 1e-6);
+    approx(b.crowd_log_loss, -manyglass_core::LOG_FLOOR.ln(), 1e-4);
+    assert_eq!(b.big_top.as_deref(), Some("B"));
+    assert!(!b.big_correct);
+    assert!(
+        b.base_correct,
+        "uniform base rate ties go to the first option A"
+    );
+    approx(b.big_brier, 1.28, 1e-5);
+    approx(b.big_log_loss, -0.2_f32.ln(), 1e-5);
+    approx(b.crowd_skill.unwrap(), 1.0 - 2.0 / 0.5, 1e-5);
+    approx(b.big_skill.unwrap(), 1.0 - 1.28 / 0.5, 1e-5);
+
+    // Means over the two events.
+    approx(summary.crowd_brier, 1.0, 1e-5);
+    approx(summary.big_brier, 1.28, 1e-5);
+    approx(summary.base_brier, 0.5, 1e-6);
+    approx(
+        summary.crowd_log_loss,
+        -manyglass_core::LOG_FLOOR.ln() / 2.0,
+        1e-4,
+    );
+    approx(summary.big_log_loss, -0.2_f32.ln(), 1e-5);
+    approx(summary.base_log_loss, 0.5_f32.ln().abs(), 1e-5);
+    approx(summary.crowd_accuracy, 0.5, 1e-6);
+    approx(summary.big_accuracy, 0.0, 1e-6);
+    approx(summary.base_accuracy, 1.0, 1e-6);
+    approx(summary.crowd_skill.unwrap(), -1.0, 1e-5);
+    approx(summary.big_skill.unwrap(), -1.56, 1e-5);
+
+    // Calibration: the crowd is always extreme (0% or 100%), so its pooled
+    // reliability is 50% observed at both ends -> ECE 0.5. The big agent sits
+    // at 20%/80% and is wrong on both events -> ECE 0.8.
+    approx(summary.crowd_calibration.ece, 0.5, 1e-6);
+    assert_eq!(summary.crowd_calibration.points, 4);
+    approx(summary.big_calibration.ece, 0.8, 1e-5);
+    assert_eq!(summary.big_calibration.points, 4);
+
+    // Usage and cost across both events.
+    assert_eq!(summary.crowd_usage.calls, 16);
+    assert_eq!(summary.big_usage.calls, 2);
+    assert_eq!(
+        summary.crowd_usage.elapsed_ms,
+        summary.events[0].crowd_usage.elapsed_ms + summary.events[1].crowd_usage.elapsed_ms
+    );
+    let expected_big_cost = summary.big_usage.cost_usd(Some(1.0), Some(2.0)).unwrap();
+    approx(summary.big_cost_usd.unwrap(), expected_big_cost, 1e-9);
+    assert!(summary.crowd_cost_usd.unwrap() > 0.0);
+
+    let report = render_score_markdown(&summary);
+    assert!(report.contains("# Manyglass score: Test set"), "{report}");
+    assert!(
+        report.contains("| Brier score (lower is better) | 1.000 | 1.280 | 0.500 |"),
+        "{report}"
+    );
+    assert!(
+        report.contains("| Top-choice accuracy | 50% (1/2) | 0% (0/2) | 100% (2/2) |"),
+        "{report}"
+    );
+    assert!(
+        report.contains("| Brier skill vs base rate | -100.0% | -156.0% | - |"),
+        "{report}"
+    );
+    assert!(report.contains("Crowd ECE: 0.500"), "{report}");
+    assert!(report.contains("Big agent ECE: 0.800"), "{report}");
+    assert!(
+        report.contains("| event-a | 2024-01-01 | A | A | 0.000 | B | 1.280 | 0.500 |"),
+        "{report}"
+    );
+    assert!(report.contains("## Caveats"), "{report}");
+    assert!(
+        report.contains("Repeated seeds are not independent real events"),
+        "{report}"
+    );
+    assert!(report.contains("| Est. cost total (USD) | $"), "{report}");
+}
+
+#[test]
+fn unparsable_big_reply_falls_back_to_uniform_and_is_flagged() {
+    let events = EventSet {
+        name: "Fallback".into(),
+        notes: String::new(),
+        events: vec![scenario_json("event-a", "A", 20.0)],
+    };
+    let big = BigModel {
+        reply: "I think option A will probably happen.".into(),
+    };
+    let summary = score_events(&events, &CrowdModel, &big, 1, None, None, None).unwrap();
+    let score = &summary.events[0];
+    assert!(score.big_fallback);
+    assert_eq!(score.big_probs, vec![0.5, 0.5]);
+    approx(score.big_brier, 0.5, 1e-6);
+    assert_eq!(summary.crowd_cost_usd, None);
+    assert_eq!(summary.big_cost_usd, None);
+    let report = render_score_markdown(&summary);
+    assert!(report.contains("(parse fallback)"), "{report}");
+    assert!(
+        report.contains("| Est. cost total (USD) | n/a | n/a | - |"),
+        "{report}"
+    );
+    assert!(report.contains("- event-a: even odds"), "{report}");
+}
+
+#[test]
+fn event_set_validation_rejects_bad_input() {
+    let good = scenario_json("event-a", "A", 20.0);
+    let set = EventSet {
+        name: String::new(),
+        notes: String::new(),
+        events: vec![],
+    };
+    assert!(set
+        .validate()
+        .unwrap_err()
+        .to_string()
+        .contains("no events"));
+
+    let mut bad = good.clone();
+    bad.outcome = "C".into();
+    let err = bad.validate().unwrap_err();
+    assert!(err.contains("is not one of the options"), "{err}");
+
+    let mut bad = good.clone();
+    bad.id = " ".into();
+    assert!(bad.validate().unwrap_err().contains("id is required"));
+
+    let mut bad = good.clone();
+    bad.base_rates = Some(vec![0.5, 0.3, 0.2]);
+    assert!(bad.validate().unwrap_err().contains("base_rates needs 2"));
+
+    let mut bad = good.clone();
+    bad.base_rates = Some(vec![0.0, 0.0]);
+    assert!(bad
+        .validate()
+        .unwrap_err()
+        .contains("add up to more than 0"));
+
+    let mut bad = good.clone();
+    bad.base_rates = Some(vec![-0.2, 1.2]);
+    assert!(bad.validate().unwrap_err().contains("non-negative"));
+
+    // Runs bounds and prices are checked before any model call.
+    let events = EventSet {
+        name: String::new(),
+        notes: String::new(),
+        events: vec![good],
+    };
+    let big = BigModel {
+        reply: "[0.5, 0.5]".into(),
+    };
+    assert!(
+        score_events(&events, &CrowdModel, &big, 0, None, None, None)
+            .unwrap_err()
+            .to_string()
+            .contains("1 to 50")
+    );
+    assert!(
+        score_events(&events, &CrowdModel, &big, 51, None, None, None)
+            .unwrap_err()
+            .to_string()
+            .contains("1 to 50")
+    );
+    assert!(
+        score_events(&events, &CrowdModel, &big, 1, None, Some(-1.0), None)
+            .unwrap_err()
+            .to_string()
+            .contains("zero or more")
+    );
+}
+
+#[test]
+fn shipped_example_event_set_is_valid() {
+    let set: EventSet = serde_json::from_str(EVENTS_EXAMPLE).unwrap();
+    set.validate().unwrap();
+    assert_eq!(set.events.len(), 4);
+    for event in &set.events {
+        assert!(
+            event.date.len() == 10,
+            "{} date should be YYYY-MM-DD",
+            event.id
+        );
+        assert!(
+            event.scenario.options.iter().any(|o| o == &event.outcome),
+            "{} outcome must be an option",
+            event.id
+        );
+        assert!(event.scenario.rounds >= 1);
+        assert!(event.scenario.agents.len() >= 4);
+        assert!(event.base_rates.is_some(), "{} has base rates", event.id);
+    }
+    let outcomes: Vec<&str> = set.events.iter().map(|e| e.outcome.as_str()).collect();
+    assert_eq!(
+        outcomes,
+        vec![
+            "Leave",
+            "Labour Party wins most seats",
+            "Argentina",
+            "Manchester City"
+        ]
+    );
+}

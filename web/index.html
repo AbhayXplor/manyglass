@@ -16,6 +16,7 @@
       <button class="tab active" data-tab="run">Run</button>
       <button class="tab" data-tab="providers">Providers (BYOK)</button>
       <button class="tab" data-tab="runs">Saved runs</button>
+      <button class="tab" data-tab="scores">Scoring</button>
     </nav>
   </header>
 
@@ -104,6 +105,14 @@
         <h2>Saved report</h2>
         <div id="saved-report" class="report"></div>
         <div id="saved-chat"></div>
+      </div>
+    </section>
+
+    <section id="tab-scores" class="tab-panel">
+      <div class="card">
+        <h2>Scoring against real events</h2>
+        <p class="muted">Run <code>manyglass score --events examples/events.json --backend ...</code> to score crowd runs, a single big agent, and a base rate on dated events with known outcomes. The latest result is shown here.</p>
+        <div id="scores-view" class="muted">Loading...</div>
       </div>
     </section>
   </main>

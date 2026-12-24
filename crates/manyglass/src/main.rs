@@ -35,12 +35,13 @@ USAGE:
   manyglass serve [--port 8787] [--data DIR]
 
 RUN OPTIONS:
-  --backend scripted|openai|provider
+  --backend scripted|openai|provider|local
                               Model backend. scripted is a TEST backend, not a real model.
                               provider uses a saved BYOK key for --provider.
+                              local uses Ollama, LM Studio, or llama.cpp server (no key).
   --provider ID               Provider id (openrouter, openai, anthropic, google, groq, ...)
-  --model NAME                Model name (openai and provider backends)
-  --base-url URL              OpenAI-compatible base URL (openai backend)
+  --model NAME                Model name (openai, provider, and local backends)
+  --base-url URL              OpenAI-compatible base URL (openai and local backends)
   --api-key-env VAR           Env var that holds the API key (default: OPENAI_API_KEY)
   --seed N                    Seed for repeatable runs (default: 1)
   --runs N                    Run N seeds (seed..seed+N-1) and print outcome shares (default: 1)
@@ -70,6 +71,7 @@ EXAMPLES:
   manyglass models openrouter --filter qwen
   manyglass run examples/harbor-fees.json --backend provider --provider openrouter \\
     --model qwen/qwen3-8b --seed 1
+  manyglass run examples/harbor-fees.json --backend local --model qwen2.5:0.5b --rounds 2
   manyglass serve --port 8787
   manyglass run examples/harbor-fees.json --backend provider --provider openrouter \\\n    --model qwen/qwen3-8b --seed 1 --runs 5 --report summary.md
   manyglass list
@@ -210,6 +212,14 @@ fn make_backend(args: &[String], data: &Path) -> manyglass_core::Result<Box<dyn 
             })?;
             Ok(Box::new(CloudModel::new(preset, key, &model)))
         }
+        "local" => {
+            let base_url = flag(args, "--base-url");
+            let model = flag(args, "--model");
+            Ok(Box::new(manyglass_core::local::resolve_model(
+                base_url.as_deref(),
+                model.as_deref(),
+            )?))
+        }
         "openai" => {
             let base_url = flag(args, "--base-url").ok_or_else(|| {
                 Error::Invalid("--base-url is required for --backend openai".into())
@@ -232,7 +242,7 @@ fn make_backend(args: &[String], data: &Path) -> manyglass_core::Result<Box<dyn 
             Ok(Box::new(OpenAiCompat::new(&base_url, key, &model)))
         }
         "" => Err(Error::Invalid(
-            "choose a backend: --backend scripted (test only), --backend openai --base-url URL --model NAME, or --backend provider --provider ID --model NAME"
+            "choose a backend: --backend scripted (test only), --backend openai --base-url URL --model NAME, --backend provider --provider ID --model NAME, or --backend local [--model NAME]"
                 .into(),
         )),
         other => Err(Error::Invalid(format!("unknown backend: {other}"))),

@@ -57,6 +57,7 @@
           <label>Backend
             <select id="backend">
               <option value="browser">Browser worker (local, free)</option>
+              <option value="local">Local model (Ollama / LM Studio / llama.cpp)</option>
               <option value="provider">Cloud provider (BYOK)</option>
             </select>
           </label>
@@ -65,6 +66,12 @@
           <label>Provider <select id="run-provider"></select></label>
           <label>Model <input id="run-model" list="run-model-list" placeholder="Pick or type a model"></label>
           <datalist id="run-model-list"></datalist>
+        </div>
+        <div class="row hidden" id="local-row">
+          <label>Local runtime <select id="local-runtime"></select></label>
+          <label>Model <input id="local-model" list="local-model-list" placeholder="Pick or type a model"></label>
+          <button id="local-refresh" class="small">Refresh</button>
+          <datalist id="local-model-list"></datalist>
         </div>
         <div class="row">
           <button id="start-run" class="primary">Start run</button>

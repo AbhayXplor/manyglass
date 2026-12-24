@@ -10,6 +10,7 @@ const state = {
   workerModel: null,
   providers: [],
   models: {},
+  localRuntimes: [],
   activeRun: null,
 };
 
@@ -220,6 +221,10 @@ function wireChat(root) {
       body.provider = $("run-provider").value;
       body.model = $("run-model").value.trim();
     }
+    if (backend === "local") {
+      body.base_url = $("local-runtime").value;
+      body.model = $("local-model").value.trim();
+    }
     const agentName = select.options[select.selectedIndex] ? select.options[select.selectedIndex].textContent : "Agent";
     send.disabled = true;
     status.textContent = "Asking...";
@@ -416,12 +421,18 @@ $("load-example").addEventListener("click", () => {
 });
 
 $("backend").addEventListener("change", () => {
-  const provider = $("backend").value === "provider";
-  $("provider-row").classList.toggle("hidden", !provider);
+  const backend = $("backend").value;
+  $("provider-row").classList.toggle("hidden", backend !== "provider");
+  $("local-row").classList.toggle("hidden", backend !== "local");
+  if (backend === "local") loadLocal().catch(() => {});
   updateRunHint();
 });
 
 $("run-provider").addEventListener("change", fillRunModels);
+$("local-runtime").addEventListener("change", fillLocalModels);
+$("local-refresh").addEventListener("click", () => {
+  loadLocal().catch(() => {});
+});
 
 function updateRunHint() {
   const backend = $("backend").value;
@@ -432,10 +443,66 @@ function updateRunHint() {
   } else if (backend === "provider" && !state.providers.some((p) => p.connected && p.id === $("run-provider").value)) {
     hint.textContent = "Connect a provider in the Providers tab first.";
     hint.className = "warn";
+  } else if (backend === "local") {
+    const runtime = state.localRuntimes.find((r) => r.base_url === $("local-runtime").value);
+    if (!runtime) {
+      hint.textContent = "No local model runtime found. Start Ollama, LM Studio, or llama.cpp server, then press Refresh.";
+      hint.className = "warn";
+    } else if (!runtime.models.length) {
+      hint.textContent = `${runtime.name} answered but has no models. Pull or load one first, then press Refresh.`;
+      hint.className = "warn";
+    } else {
+      hint.textContent = "";
+      hint.className = "muted";
+    }
   } else {
     hint.textContent = "";
     hint.className = "muted";
   }
+}
+
+async function loadLocal() {
+  try {
+    const { data } = await api("/api/local");
+    state.localRuntimes = data.runtimes || [];
+  } catch {
+    state.localRuntimes = [];
+  }
+  renderLocalRuntimes();
+}
+
+function renderLocalRuntimes() {
+  const select = $("local-runtime");
+  const previous = select.value;
+  select.innerHTML = "";
+  if (!state.localRuntimes.length) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "No local runtime found";
+    select.appendChild(option);
+  }
+  for (const runtime of state.localRuntimes) {
+    const option = document.createElement("option");
+    option.value = runtime.base_url;
+    option.textContent = `${runtime.name} (${runtime.models.length} models)`;
+    select.appendChild(option);
+  }
+  if (previous && state.localRuntimes.some((r) => r.base_url === previous)) select.value = previous;
+  fillLocalModels();
+}
+
+function fillLocalModels() {
+  const runtime = state.localRuntimes.find((r) => r.base_url === $("local-runtime").value);
+  const list = $("local-model-list");
+  list.innerHTML = "";
+  const models = runtime ? runtime.models : [];
+  for (const model of models) {
+    const option = document.createElement("option");
+    option.value = model;
+    list.appendChild(option);
+  }
+  if (!$("local-model").value.trim() && models.length) $("local-model").value = models[0];
+  updateRunHint();
 }
 
 function fillRunModels() {
@@ -485,6 +552,15 @@ async function startRun() {
     body.model = $("run-model").value.trim();
     if (!body.model) {
       hint.textContent = "Pick or type a model for the provider backend.";
+      hint.className = "error";
+      return;
+    }
+  }
+  if (backend === "local") {
+    body.base_url = $("local-runtime").value;
+    body.model = $("local-model").value.trim();
+    if (!body.base_url || !body.model) {
+      hint.textContent = "Pick a local runtime and model, or press Refresh if the list is empty.";
       hint.className = "error";
       return;
     }
@@ -815,6 +891,14 @@ async function runScores() {
       return;
     }
   }
+  if (backend === "local") {
+    body.base_url = $("local-runtime").value;
+    body.model = $("local-model").value.trim();
+    if (!body.base_url || !body.model) {
+      setScoreHint("Pick a local runtime and model in the Run tab first.", "error");
+      return;
+    }
+  }
   const button = $("run-score");
   button.disabled = true;
   setScoreHint("Scoring the 4 sample events. The crowd runs first, then one big-agent prompt per event. This can take a few minutes.", "muted");
@@ -849,4 +933,5 @@ loadExample().catch((err) => {
   $("run-hint").className = "error";
 });
 loadProviders().then(updateRunHint).catch(() => {});
+loadLocal().then(updateRunHint).catch(() => {});
 loadRuns().catch(() => {});

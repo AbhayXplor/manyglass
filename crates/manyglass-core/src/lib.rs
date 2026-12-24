@@ -32,7 +32,9 @@ pub use rng::Rng;
 pub use scenario::{AgentSpec, Entity, KnowledgeMap, Relation, Scenario};
 pub use server::{serve, serve_loop, AppState, StaticFile};
 pub use store::Store;
-pub use summary::{summarize, MultiRunSummary, OutcomeShare, SeedOutcome};
+pub use summary::{
+    summarize, wilson_share_interval, MultiRunSummary, OutcomeShare, RunQuote, SeedOutcome,
+};
 pub use types::{
     ActionKind, ActionRecord, Agent, AgentFinal, GroupStat, Post, PostKind, ProgressEvent,
     RawAction, RoundSnapshot, RunResult, RunSummary, StoredRun,

@@ -49,6 +49,7 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 
 ### Changed
 
+- Multi-run summary: each outcome share now has a 95% Wilson interval (`low`, `high`); `MultiRunSummary` includes up to 5 representative quotes (`RunQuote`) from the runs; the multi-run report shows the range column, a quotes section, and a confidence note; CLI `--runs` prints the ranges.
 - Self-consistency wrapper `SelfConsistent<M>`: samples a request N times, keeps the majority action (first sample on a tie) with the median delta, and takes text/target/reason from the median sample. CLI flag `run --samples N` (1 to 10, default 1); cost scales with N.
 - Model-chosen view changes are damped by `MODEL_DELTA_SCALE` (0.5): one action moves an agent by at most +/-7.5 from the model delta, before the social pull.
 

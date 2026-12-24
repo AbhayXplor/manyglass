@@ -191,7 +191,7 @@ pub fn resolve_model(base_url: Option<&str>, model: Option<&str>) -> Result<Clou
             )));
         }
     };
-    Ok(CloudModel::openai_compatible(&name, &base, "", &model))
+    Ok(CloudModel::openai_compatible(&name, &base, "", &model).with_structured_output())
 }
 
 #[cfg(test)]

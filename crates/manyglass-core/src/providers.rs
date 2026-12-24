@@ -325,6 +325,8 @@ pub struct CloudModel {
     api_key: String,
     model_name: String,
     agent: ureq::Agent,
+    /// True for local runtimes that accept a per-prompt action JSON schema.
+    structured_output: bool,
 }
 
 impl CloudModel {
@@ -358,12 +360,20 @@ impl CloudModel {
             api_key: api_key.into(),
             model_name: model.trim().to_string(),
             agent: http_agent(120),
+            structured_output: false,
         }
     }
 
-    fn complete_openai(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
-        let url = format!("{}/chat/completions", self.base_url);
-        let body = json!({
+    /// Ask the endpoint for constrained JSON on prompts that carry a schema.
+    /// Used by the local runtime path. If a runtime rejects the field, the
+    /// request is retried once without it.
+    pub fn with_structured_output(mut self) -> Self {
+        self.structured_output = true;
+        self
+    }
+
+    fn openai_body(&self, request: &CompletionRequest) -> Value {
+        let mut body = json!({
             "model": self.model_name,
             "messages": [
                 { "role": "system", "content": request.system },
@@ -372,29 +382,74 @@ impl CloudModel {
             "temperature": request.temperature,
             "max_tokens": request.max_tokens
         });
-        let what = format!("{} chat", self.provider_name);
-        let value = send_json_retrying(
+        if self.structured_output {
+            if let Some(schema) = request
+                .json_schema
+                .as_deref()
+                .and_then(|text| serde_json::from_str::<Value>(text).ok())
+            {
+                body["response_format"] = json!({
+                    "type": "json_schema",
+                    "json_schema": { "name": "manyglass_action", "schema": schema }
+                });
+            }
+            // Local reasoning models can spend the whole output budget on
+            // hidden reasoning and return an empty content field. Crowd turns
+            // need a short direct action, so ask for no thinking by default.
+            if is_thinking_model(&self.model_name) {
+                body["reasoning_effort"] = json!("none");
+            }
+        }
+        body
+    }
+
+    fn post_openai(&self, url: &str, body: &Value, what: &str) -> Result<Value> {
+        send_json_retrying(
             || {
-                let mut request = self
-                    .agent
-                    .post(&url)
-                    .set("Content-Type", "application/json");
+                let mut request = self.agent.post(url).set("Content-Type", "application/json");
                 if !self.api_key.is_empty() {
                     request = request.set("Authorization", &format!("Bearer {}", self.api_key));
                 }
-                request.send_json(&body)
+                request.send_json(body)
             },
-            &what,
-        )?;
-        let text = value["choices"][0]["message"]["content"]
-            .as_str()
-            .ok_or_else(|| {
-                Error::Model(format!(
-                    "{}: unexpected response shape: {}",
-                    self.provider_name,
-                    truncate_chars(&value.to_string(), 200)
-                ))
-            })?;
+            what,
+        )
+    }
+
+    fn complete_openai(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
+        let url = format!("{}/chat/completions", self.base_url);
+        let what = format!("{} chat", self.provider_name);
+        let body = self.openai_body(request);
+        let value = match self.post_openai(&url, &body, &what) {
+            Ok(value) => value,
+            // Some runtimes reject response_format. Retry once as plain JSON;
+            // the engine parses model replies leniently either way.
+            Err(Error::ModelHttp {
+                status: 400,
+                body: err_body,
+            }) if body.get("response_format").is_some() && schema_rejected(&err_body) => {
+                let mut plain = body.clone();
+                if let Some(map) = plain.as_object_mut() {
+                    map.remove("response_format");
+                }
+                self.post_openai(&url, &plain, &what)?
+            }
+            Err(err) => return Err(err),
+        };
+        let message = &value["choices"][0]["message"];
+        let text = message["content"].as_str().ok_or_else(|| {
+            Error::Model(format!(
+                "{}: unexpected response shape: {}",
+                self.provider_name,
+                truncate_chars(&value.to_string(), 200)
+            ))
+        })?;
+        if text.trim().is_empty() && message["reasoning"].is_string() {
+            return Err(Error::Model(format!(
+                "{} ({}) returned only reasoning and no reply; thinking could not be disabled",
+                self.provider_name, self.model_name
+            )));
+        }
         Ok(CompletionResponse {
             text: text.to_string(),
         })
@@ -570,13 +625,32 @@ fn google_thinking(model: &str) -> Option<Value> {
     }
 }
 
-/// True when a Google HTTP 400 looks like a structured-output rejection.
+/// True when an HTTP 400 looks like a structured-output rejection.
 fn schema_rejected(body: &str) -> bool {
     let lower = body.to_lowercase();
     lower.contains("response_format")
         || lower.contains("responseformat")
         || lower.contains("response_mime_type")
         || lower.contains("response_schema")
+        || lower.contains("json_schema")
+        || lower.contains("structured output")
+}
+
+/// True for local models that reason by default and accept
+/// `reasoning_effort: "none"` (Ollama and recent llama.cpp builds).
+fn is_thinking_model(model: &str) -> bool {
+    let name = model.to_ascii_lowercase();
+    [
+        "qwen3",
+        "qwq",
+        "deepseek-r1",
+        "gpt-oss",
+        "magistral",
+        "reasoning",
+        "thinking",
+    ]
+    .iter()
+    .any(|marker| name.contains(marker))
 }
 
 impl Model for CloudModel {
@@ -1033,6 +1107,79 @@ mod tests {
         let err = model.complete(&sample_request()).unwrap_err();
         assert!(matches!(err, Error::ModelHttp { status: 429, .. }), "{err}");
         assert_eq!(handle.join().unwrap().len(), (MAX_RETRIES + 1) as usize);
+    }
+
+    #[test]
+    fn local_structured_output_sends_schema_and_disables_thinking() {
+        let body =
+            r#"{"choices":[{"message":{"role":"assistant","content":"{\"action\":\"ignore\"}"}}]}"#;
+        let (base, handle) = mock_server(body);
+        let model =
+            CloudModel::openai_compatible("Ollama", &format!("{base}/v1"), "", "qwen3:0.6b")
+                .with_structured_output();
+        let mut request = sample_request();
+        request.json_schema = Some(
+            r#"{"type":"object","properties":{"action":{"type":"string"}},"required":["action"],"additionalProperties":false}"#
+                .to_string(),
+        );
+        let reply = model.complete(&request).unwrap();
+        assert_eq!(reply.text, r#"{"action":"ignore"}"#);
+        let captured = handle.join().unwrap();
+        assert!(captured.contains("\"response_format\""), "{captured}");
+        assert!(captured.contains("\"json_schema\""), "{captured}");
+        assert!(
+            captured.contains("\"additionalProperties\":false"),
+            "{captured}"
+        );
+        assert!(
+            captured.contains("\"reasoning_effort\":\"none\""),
+            "thinking models ask for no hidden reasoning: {captured}"
+        );
+
+        let body = r#"{"choices":[{"message":{"role":"assistant","content":"hi"}}]}"#;
+        let (base, handle) = mock_server(body);
+        let model =
+            CloudModel::openai_compatible("Ollama", &format!("{base}/v1"), "", "llama3.2:1b")
+                .with_structured_output();
+        model.complete(&sample_request()).unwrap();
+        let captured = handle.join().unwrap();
+        assert!(
+            !captured.contains("reasoning_effort"),
+            "ordinary models get no extra field: {captured}"
+        );
+    }
+
+    #[test]
+    fn local_structured_output_falls_back_when_schema_is_rejected() {
+        let rejection = r#"{"error":"response_format json_schema is not supported"}"#.to_string();
+        let ok = r#"{"choices":[{"message":{"role":"assistant","content":"plain"}}]}"#.to_string();
+        let (base, handle) = sequence_server(vec![(400, vec![], rejection), (200, vec![], ok)]);
+        let model =
+            CloudModel::openai_compatible("Ollama", &format!("{base}/v1"), "", "small-model")
+                .with_structured_output();
+        let mut request = sample_request();
+        request.json_schema = Some(r#"{"type":"object"}"#.to_string());
+        let reply = model.complete(&request).unwrap();
+        assert_eq!(reply.text, "plain");
+        let captured = handle.join().unwrap();
+        assert_eq!(captured.len(), 2);
+        assert!(captured[0].contains("response_format"));
+        assert!(!captured[1].contains("response_format"));
+    }
+
+    #[test]
+    fn empty_reply_with_reasoning_is_an_error_not_a_blank_action() {
+        let body = r#"{"choices":[{"message":{"role":"assistant","content":"","reasoning":"thinking..."},"finish_reason":"length"}]}"#;
+        let (base, handle) = mock_server(body);
+        let model = CloudModel::openai_compatible(
+            "Ollama",
+            &format!("{base}/v1"),
+            "",
+            "some-thinking-model",
+        );
+        let err = model.complete(&sample_request()).unwrap_err().to_string();
+        assert!(err.contains("returned only reasoning"), "{err}");
+        handle.join().unwrap();
     }
 
     #[test]

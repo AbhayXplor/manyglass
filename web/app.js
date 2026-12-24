@@ -213,7 +213,8 @@ function wireChat(root) {
       return;
     }
     const backend = $("backend").value;
-    const body = { agent: select.value, message, history, backend };
+    // The chat API takes a 1-based agent number; option values are 0-based.
+    const body = { agent: String(Number(select.value) + 1), message, history, backend };
     if (backend === "provider") {
       body.provider = $("run-provider").value;
       body.model = $("run-model").value.trim();

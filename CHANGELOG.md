@@ -11,6 +11,7 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 
 - Desktop pivot evaluation (`docs/research/desktop-pivot.md`), decision record 0006 (desktop shell + local runtimes), and V2 live checks (`docs/research/v2-live-checks.md`: Gemini 3.5 Flash-Lite run/fork/chat/score, Gemini 3.8 Flash attempt, Ollama qwen2.5:0.5b run, desktop `--smoke`, rate limits, open items).
 - README, ARCHITECTURE, AGENTS, and ROADMAP updated for the desktop app, local models, and milestone M5.
+- V2 live checks also record the release-workflow verification: draft GitHub Release with Windows, Linux, and macOS binaries, and the downloaded Windows desktop `--smoke` pass.
 
 ### Changed
 

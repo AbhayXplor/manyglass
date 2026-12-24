@@ -32,7 +32,7 @@ Milestones are intentionally small. Each one ends with working software, tests, 
 - [x] Run the same scenario N times with different seeds
 - [x] Outcome distribution, timelines, swing groups
 - [ ] Report with quotes, probabilities, and confidence note
-- [ ] Outcome distribution and multi-run reports in the web UI
+- [x] Outcome distribution and multi-run reports in the web UI
 - [ ] Counterfactual fork: inject an event, compare timelines
 - [ ] Chat with any agent
 

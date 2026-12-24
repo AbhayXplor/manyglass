@@ -120,6 +120,22 @@ function renderReport(markdown) {
   return out.join("\n");
 }
 
+// Outcome share table for a multi-seed run.
+function renderShares(summary) {
+  const outcomes = summary.outcomes || [];
+  if (!outcomes.length) return "";
+  const rows = outcomes.map((o) => (
+    `<tr><td>${escapeHtml(o.option)}</td><td class="num">${o.count}/${summary.runs}</td>` +
+    `<td class="num">${(Number(o.share) * 100).toFixed(0)}%</td>` +
+    `<td class="num">${(Number(o.low) * 100).toFixed(0)}% to ${(Number(o.high) * 100).toFixed(0)}%</td></tr>`
+  )).join("");
+  return `<div class="report"><h2>Outcome shares (${summary.runs} runs)</h2>` +
+    `<table><thead><tr><th>Outcome</th><th>Runs</th><th>Share</th><th>95% range</th></tr></thead>` +
+    `<tbody>${rows}</tbody></table>` +
+    `<p class="muted">Mean view ${Number(summary.mean_stance_mean).toFixed(1)} +/- ${Number(summary.mean_stance_sd).toFixed(1)} ` +
+    `(range ${Number(summary.mean_stance_min).toFixed(1)} to ${Number(summary.mean_stance_max).toFixed(1)}).</p></div>`;
+}
+
 // Feed posts and agent cards shown under the report for a finished run.
 function renderDetails(result) {
   if (!result) return "";
@@ -371,6 +387,13 @@ async function startRun() {
   const body = { scenario, backend, seed: Number($("seed").value || 0) };
   const rounds = $("rounds").value.trim();
   if (rounds) body.rounds = Number(rounds);
+  const runs = Number($("runs").value || 1);
+  if (!Number.isInteger(runs) || runs < 1 || runs > 20) {
+    hint.textContent = "Runs must be a whole number from 1 to 20.";
+    hint.className = "error";
+    return;
+  }
+  if (runs > 1) body.runs = runs;
   if (backend === "provider") {
     body.provider = $("run-provider").value;
     body.model = $("run-model").value.trim();
@@ -395,6 +418,7 @@ async function watchRun(id) {
   $("live-bar").style.width = "0%";
   $("live-stats").textContent = "Waiting for the first round...";
   $("live-log").textContent = "";
+  $("live-shares").innerHTML = "";
   $("live-card").scrollIntoView({ behavior: "smooth", block: "start" });
 
   const lines = [];
@@ -423,6 +447,7 @@ async function watchRun(id) {
       $("live-title").textContent = `3. Live run: ${p.title || ""}`;
       $("live-bar").style.width = `${percent}%`;
       $("live-stats").textContent = [
+        ...(Number(p.run_count || 1) > 1 ? [`Seed ${p.run_index || 1}/${p.run_count}`] : []),
         `Round ${p.round}/${p.total_rounds}`,
         `${p.actions} actions`,
         `${p.posts} posts`,
@@ -447,6 +472,7 @@ async function watchRun(id) {
       $("live-bar").style.width = "100%";
       $("live-stats").className = "";
       $("live-stats").textContent = "Run finished and saved.";
+      $("live-shares").innerHTML = data.summary ? renderShares(data.summary) : "";
       $("report").innerHTML = renderReport(data.report || "") + renderDetails(data.result);
       $("report-card").classList.remove("hidden");
       $("report-card").scrollIntoView({ behavior: "smooth", block: "start" });

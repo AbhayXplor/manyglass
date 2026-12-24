@@ -11,24 +11,44 @@ use crate::types::{ActionKind, Agent, Post, RawAction};
 /// Hard limit on feed items shown to an agent.
 pub const FEED_LIMIT: usize = 3;
 
-/// JSON Schema for one crowd action.
+/// Build the JSON Schema for one crowd action, limited to the feed items the
+/// agent can see.
 ///
 /// The browser worker passes this to WebLLM as a grammar constraint, so the
-/// model can only emit a valid action object with the right types and field
-/// order. Weak models can still pick a poor action or echo words, but they
-/// cannot break the JSON shape.
-pub const ACTION_SCHEMA: &str = r#"{
+/// model can only emit a valid action object with the right types, field
+/// order, and a target id that is on screen. On an empty feed only `ignore`
+/// and `post` are allowed and `target` must be null. Weak models can still pick
+/// a poor action or echo words, but they cannot break the JSON shape.
+pub fn action_schema(feed_ids: &[u64]) -> String {
+    let actions = if feed_ids.is_empty() {
+        "[\"ignore\", \"post\"]"
+    } else {
+        "[\"ignore\", \"like\", \"repost\", \"reply\", \"post\"]"
+    };
+    let target = if feed_ids.is_empty() {
+        r#"{ "type": "null" }"#.to_string()
+    } else {
+        let ids: Vec<String> = feed_ids.iter().map(|id| id.to_string()).collect();
+        format!(
+            r#"{{ "anyOf": [{{ "type": "integer", "enum": [{}] }}, {{ "type": "null" }}] }}"#,
+            ids.join(", ")
+        )
+    };
+    format!(
+        r#"{{
   "type": "object",
-  "properties": {
-    "action": { "type": "string", "enum": ["ignore", "like", "repost", "reply", "post"] },
-    "target": { "anyOf": [{ "type": "integer" }, { "type": "null" }] },
-    "delta": { "type": "number", "minimum": -15, "maximum": 15 },
-    "why": { "type": "string", "maxLength": 120 },
-    "text": { "type": "string", "maxLength": 280 }
-  },
+  "properties": {{
+    "action": {{ "type": "string", "enum": {actions} }},
+    "target": {target},
+    "delta": {{ "type": "number", "minimum": -15, "maximum": 15 }},
+    "why": {{ "type": "string", "maxLength": 120 }},
+    "text": {{ "type": "string", "maxLength": 280 }}
+  }},
   "required": ["action", "target", "delta", "why", "text"],
   "additionalProperties": false
-}"#;
+}}"#
+    )
+}
 
 /// Trim text to at most `max` characters without splitting a character.
 pub fn truncate_chars(text: &str, max: usize) -> String {
@@ -139,6 +159,9 @@ pub fn build_prompt(
         feed_text.pop();
     }
 
+    let feed_ids: Vec<u64> = feed.iter().map(|p| p.id).collect();
+    let json_schema = Some(action_schema(&feed_ids));
+
     let prompt = format!(
         "SCENARIO: {context}\n\
          QUESTION: {question}\n\n\
@@ -148,8 +171,7 @@ pub fn build_prompt(
          FEED:\n{feed_text}\n\n\
          TASK: Choose ONE action: \"ignore\", \"like\", \"repost\", \"reply\" (needs a target id), or \"post\".\n\
          Change your view by -15 to +15 based on what you read.\n\
-         Reply with JSON only, with these keys in order:\n\
-         \"action\" (ignore, like, repost, reply, or post), \"target\" (feed id or null), \"delta\" (-15 to 15), \"why\" (a short reason), \"text\" (a short message).",
+         Reply with JSON only. Keys in order: action, target, delta, why, text.",
         agent.name,
         if agent.group.is_empty() { "general" } else { &agent.group },
         agent.stance
@@ -160,7 +182,7 @@ pub fn build_prompt(
         prompt,
         max_tokens: 128,
         temperature: 0.7,
-        json_schema: Some(ACTION_SCHEMA.to_string()),
+        json_schema,
     }
 }
 
@@ -479,26 +501,53 @@ mod tests {
             }"#,
         )
         .unwrap();
-        let agents = vec![feed_agent(0, 50.0, vec![])];
+        let agents = vec![feed_agent(0, 50.0, vec![]), feed_agent(1, 60.0, vec![])];
+        // Empty feed: only ignore/post, and target must be null.
         let request = build_prompt(&scenario, &agents, 0, &[], 1, 1);
-
-        assert_eq!(request.json_schema.as_deref(), Some(ACTION_SCHEMA));
-        let schema: serde_json::Value = serde_json::from_str(ACTION_SCHEMA).unwrap();
-        assert_eq!(schema["properties"]["action"]["enum"][0], "ignore");
+        let schema: serde_json::Value =
+            serde_json::from_str(request.json_schema.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            schema["properties"]["action"]["enum"],
+            serde_json::json!(["ignore", "post"])
+        );
+        assert_eq!(schema["properties"]["target"]["type"], "null");
         assert_eq!(schema["required"].as_array().unwrap().len(), 5);
         assert_eq!(schema["additionalProperties"], false);
 
         assert!(!request.prompt.contains("field order"));
-        assert!(request.prompt.contains("with these keys in order"));
+        assert!(request
+            .prompt
+            .contains("Keys in order: action, target, delta, why, text."));
         assert!(
             !request.prompt.contains("max 15 words") && !request.prompt.contains("max 12 words"),
             "placeholder values must not be in the prompt: {}",
             request.prompt
         );
         assert!(
+            !request.prompt.contains("a short reason")
+                && !request.prompt.contains("a short message"),
+            "descriptive placeholders get echoed by tiny models: {}",
+            request.prompt
+        );
+        assert!(
             !request.prompt.contains("\"action\":\"...\""),
             "no JSON template to echo"
         );
+
+        // Non-empty feed: target can be a shown feed id or null.
+        let post = feed_post(7, 1, 0);
+        let request = build_prompt(&scenario, &agents, 0, &[&post], 2, 2);
+        let schema: serde_json::Value =
+            serde_json::from_str(request.json_schema.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            schema["properties"]["action"]["enum"],
+            serde_json::json!(["ignore", "like", "repost", "reply", "post"])
+        );
+        assert_eq!(
+            schema["properties"]["target"]["anyOf"][0]["enum"],
+            serde_json::json!([7])
+        );
+        assert_eq!(schema["properties"]["target"]["anyOf"][1]["type"], "null");
     }
 
     #[test]

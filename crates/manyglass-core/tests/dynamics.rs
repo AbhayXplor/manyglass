@@ -252,6 +252,42 @@ fn template_echo_never_becomes_post_content() {
 }
 
 #[test]
+fn short_reason_and_short_message_are_template_echoes() {
+    struct EchoesWords;
+    impl Model for EchoesWords {
+        fn name(&self) -> &str {
+            "word-echo-test"
+        }
+        fn complete(&self, _request: &CompletionRequest) -> Result<CompletionResponse> {
+            Ok(CompletionResponse {
+                text: r#"{"action":"post","target":null,"delta":3,"why":"a short reason","text":"a short message"}"#.into(),
+            })
+        }
+    }
+
+    let scenario: Scenario = serde_json::from_str(
+        r#"{
+          "title": "Word echo test",
+          "seed_text": "Tiny test.",
+          "question": "Which way?",
+          "options": ["Low", "High"],
+          "rounds": 1,
+          "agents": [
+            { "name": "A", "stance": 50, "activity": 1.0 },
+            { "name": "B", "stance": 50, "activity": 1.0 }
+          ]
+        }"#,
+    )
+    .unwrap();
+    let result = simulate(&scenario, 1, Some(1), &EchoesWords).unwrap();
+    assert!(
+        result.posts.iter().all(|p| p.text == "(no text)"),
+        "echoed placeholder words are replaced: {:?}",
+        result.posts
+    );
+}
+
+#[test]
 fn social_pull_rules_hold() {
     let up = social_pull("like", 40.0, 60.0, 80.0);
     let down = social_pull("like", 60.0, 40.0, 80.0);

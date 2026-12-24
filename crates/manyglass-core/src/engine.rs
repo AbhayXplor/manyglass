@@ -93,7 +93,15 @@ fn snapshot(round: u32, agents: &[Agent], posts: usize, actions: usize) -> Round
 fn is_template_echo(text: &str) -> bool {
     matches!(
         text.trim().to_ascii_lowercase().as_str(),
-        "max 15 words" | "max 12 words" | "max 22 words"
+        "max 15 words"
+            | "max 12 words"
+            | "max 22 words"
+            | "a short reason"
+            | "a short message"
+            | "short reason"
+            | "short message"
+            | "your reason"
+            | "your message"
     )
 }
 

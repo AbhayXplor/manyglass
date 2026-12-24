@@ -100,6 +100,16 @@ pub struct EventSet {
     pub events: Vec<EventCase>,
 }
 
+/// The bundled sample event set (`examples/events.json`), used by the web UI.
+pub const EXAMPLE_EVENTS_JSON: &str = include_str!("../../../examples/events.json");
+
+/// Parse and validate the bundled sample event set.
+pub fn example_event_set() -> Result<EventSet> {
+    let set: EventSet = serde_json::from_str(EXAMPLE_EVENTS_JSON)?;
+    set.validate()?;
+    Ok(set)
+}
+
 impl EventSet {
     /// Load an event set from a JSON file and validate it.
     pub fn from_file(path: &Path) -> Result<Self> {

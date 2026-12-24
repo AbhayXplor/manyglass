@@ -73,6 +73,9 @@ fn spawn_fake_worker(
             };
             let text = if request.json_schema.is_some() {
                 scripted.complete(&request).unwrap().text
+            } else if request.system.contains("forecaster") {
+                // Big-agent scoring jobs ask for JSON probabilities (2 options).
+                "{\"probabilities\":[0.25,0.75]}".to_string()
             } else {
                 // Chat jobs ask for plain text.
                 seen_worker.lock().unwrap().push(request);
@@ -635,4 +638,112 @@ fn scores_endpoint_returns_404_until_a_score_file_exists_then_serves_it() {
             .contains("Manyglass score: test"),
         "{body}"
     );
+}
+
+#[test]
+fn scores_api_runs_scoring_through_the_worker_and_saves() {
+    let (base, _dir) = start_server();
+    let stop = Arc::new(AtomicBool::new(false));
+    let (worker, _seen) = spawn_fake_worker(base.clone(), Arc::clone(&stop));
+
+    // Inline event set: 2 agents at view 80, outcome B, so the crowd is right
+    // and the fake forecaster gives [0.25, 0.75].
+    let payload = json!({
+        "events": {
+            "name": "API score test",
+            "events": [{
+                "id": "api-event",
+                "date": "2024-05-01",
+                "outcome": "B",
+                "base_rates": [0.5, 0.5],
+                "base_rate_note": "even odds",
+                "scenario": {
+                    "title": "API event",
+                    "seed_text": "A small test event.",
+                    "question": "A or B?",
+                    "options": ["A", "B"],
+                    "rounds": 1,
+                    "agents": [
+                        { "name": "A1", "group": "g", "stance": 80, "activity": 1.0 },
+                        { "name": "A2", "group": "g", "stance": 80, "activity": 1.0 }
+                    ]
+                }
+            }]
+        },
+        "backend": "browser",
+        "runs": 1
+    })
+    .to_string();
+    let (status, body) = call("POST", &format!("{base}/api/scores"), Some(&payload), true);
+    assert_eq!(status, 200, "{body}");
+    let value: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(value["summary"]["event_count"], 1);
+    assert_eq!(value["summary"]["runs"], 1);
+    let event = &value["summary"]["events"][0];
+    assert_eq!(event["outcome_index"], 1);
+    assert_eq!(event["crowd_probs"], json!([0.0, 1.0]));
+    assert_eq!(event["crowd_correct"], true);
+    assert_eq!(event["crowd_brier"], 0.0);
+    assert_eq!(event["big_probs"], json!([0.25, 0.75]));
+    assert_eq!(event["big_fallback"], false);
+    assert_eq!(event["big_brier"], 0.125);
+    assert_eq!(event["crowd_usage"]["calls"], 2);
+    assert_eq!(event["big_usage"]["calls"], 1);
+    let markdown = value["markdown"].as_str().unwrap();
+    assert!(
+        markdown.contains("Manyglass score: API score test"),
+        "{markdown}"
+    );
+    assert!(markdown.contains("## Calibration"), "{markdown}");
+
+    // Saved and served by GET /api/scores.
+    let (status, saved) = call("GET", &format!("{base}/api/scores"), None, false);
+    assert_eq!(status, 200, "{saved}");
+    let saved_value: Value = serde_json::from_str(&saved).unwrap();
+    assert_eq!(
+        saved_value["summary"]["crowd_brier"],
+        value["summary"]["crowd_brier"]
+    );
+    assert!(saved_value["markdown"]
+        .as_str()
+        .unwrap()
+        .contains("API score test"));
+
+    // Guards and validation.
+    let (status, _) = call("POST", &format!("{base}/api/scores"), Some(&payload), false);
+    assert_eq!(status, 403);
+
+    let (status, body) = call(
+        "POST",
+        &format!("{base}/api/scores"),
+        Some(r#"{ "runs": 0 }"#),
+        true,
+    );
+    assert_eq!(status, 400, "{body}");
+    assert!(body.contains("1 to 50"), "{body}");
+
+    let (status, body) = call(
+        "POST",
+        &format!("{base}/api/scores"),
+        Some(r#"{ "backend": "provider", "provider": "openai", "model": "x" }"#),
+        true,
+    );
+    assert_eq!(status, 400, "{body}");
+    assert!(body.contains("no API key stored"), "{body}");
+
+    let (status, body) = call("POST", &format!("{base}/api/scores"), Some("{bad"), true);
+    assert_eq!(status, 400, "{body}");
+    assert!(body.contains("bad request JSON"), "{body}");
+
+    // Empty body fields default to the bundled sample events, browser backend, 1 seed.
+    let (status, body) = call("POST", &format!("{base}/api/scores"), Some("{}"), true);
+    assert_eq!(status, 200, "{body}");
+    let value: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(value["summary"]["event_count"], 4);
+    assert_eq!(value["summary"]["runs"], 1);
+    assert_eq!(value["summary"]["events"].as_array().unwrap().len(), 4);
+    assert_eq!(value["summary"]["events"][0]["id"], "brexit-2016");
+
+    stop.store(true, Ordering::SeqCst);
+    worker.join().unwrap();
 }

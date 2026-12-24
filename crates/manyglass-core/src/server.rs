@@ -21,6 +21,7 @@ use crate::prompt::truncate_chars;
 use crate::providers::{self, CloudModel};
 use crate::report::{render_markdown, render_multi_markdown};
 use crate::scenario::Scenario;
+use crate::score::{example_event_set, render_score_markdown, score_events, EventSet, ScoreFile};
 use crate::store::{new_run_id, Store};
 use crate::summary::summarize;
 use crate::types::{ProgressEvent, RunResult};
@@ -200,6 +201,7 @@ fn handle(state: &Arc<AppState>, mut request: Request) {
         (Method::Post, ["api", "runs", id, "chat"]) => chat_with_run(state, id, &body),
         (Method::Delete, ["api", "runs", id]) => delete_run(state, id),
         (Method::Get, ["api", "scores"]) => get_scores(state),
+        (Method::Post, ["api", "scores"]) => run_scores(state, &body),
         (Method::Get, ["api", "worker", "next"]) => Ok(worker_next(state, query)),
         (Method::Post, ["api", "worker", "result"]) => worker_result(state, &body),
         (Method::Get, ["api", "worker", "status"]) => Ok((
@@ -523,6 +525,68 @@ fn get_scores(state: &Arc<AppState>) -> std::result::Result<(u16, Value), Error>
     let text = std::fs::read_to_string(&path)?;
     let value: Value = serde_json::from_str(&text)?;
     Ok((200, value))
+}
+
+/// Request body for `POST /api/scores`.
+#[derive(Deserialize)]
+struct ScoreRequest {
+    /// Event set to score. Defaults to the bundled sample events.
+    #[serde(default)]
+    events: Option<EventSet>,
+    #[serde(default)]
+    backend: Option<String>,
+    #[serde(default)]
+    provider: Option<String>,
+    #[serde(default)]
+    model: Option<String>,
+    #[serde(default)]
+    runs: Option<u32>,
+    #[serde(default)]
+    rounds: Option<u32>,
+    #[serde(default)]
+    price_in: Option<f32>,
+    #[serde(default)]
+    price_out: Option<f32>,
+}
+
+/// Run scoring on the bundled (or supplied) events, save `scores.json` and
+/// `scores.md`, and return the saved file. This runs inside the request
+/// thread; with the browser backend it can take minutes per event.
+fn run_scores(state: &Arc<AppState>, body: &str) -> std::result::Result<(u16, Value), Error> {
+    let request: ScoreRequest =
+        serde_json::from_str(body).map_err(|e| Error::Invalid(format!("bad request JSON: {e}")))?;
+    let events = match request.events {
+        Some(set) => {
+            set.validate()?;
+            set
+        }
+        None => example_event_set()?,
+    };
+    let backend = request.backend.as_deref().unwrap_or("browser");
+    let model = build_model(
+        state,
+        backend,
+        request.provider.as_deref(),
+        request.model.as_deref(),
+    )?;
+    let summary = score_events(
+        &events,
+        model.as_ref(),
+        model.as_ref(),
+        request.runs.unwrap_or(1),
+        request.rounds,
+        request.price_in,
+        request.price_out,
+    )?;
+    let markdown = render_score_markdown(&summary);
+    let file = ScoreFile {
+        markdown: markdown.clone(),
+        summary,
+    };
+    std::fs::create_dir_all(&state.data_dir)?;
+    std::fs::write(state.data_dir.join("scores.json"), file.to_json()?)?;
+    std::fs::write(state.data_dir.join("scores.md"), &markdown)?;
+    Ok((200, serde_json::to_value(&file)?))
 }
 
 /// Request body for `POST /api/runs/{id}/chat`.

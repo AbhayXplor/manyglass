@@ -92,15 +92,52 @@ Because a probability list may be hard for small models, we tested a binary scal
 - Six-agent scalar poll is cheaper than simulation: 6 calls/event vs 16 calls/event for 3 rounds x 6 agents, and about 7-8 s warm vs 165 s model time for 8 events on llama. This makes it a strong default diagnostic and hybrid component.
 - **Evidence-first schema is a negative result for llama3.2:1b.** Adding an `evidence` string field ("copy the strongest number, poll or odds from the context") to the scalar schema made it much worse in a 2-rep Python test: rep 0 mean 0.640 / median 0.726 / log-odds 0.656 Brier, accuracy 50%; rep 1 mean 0.583 / median 0.667 / log-odds 0.583, accuracy 50% (vs mean 0.405 over four runs with the minimal scalar schema). Keep the poll schema minimal; a quoted evidence field is not a free grounding aid for a 1B model.
 
-## 6. Findings and recommendations
+## 6. Mechanism checks and prior-anchored feed ablation
+
+### Scalar poll mechanism (llama3.2:1b, Python, 6 agents/event)
+
+| Variant | Mean Brier / acc | Log-odds Brier / acc |
+|---|---:|---:|
+| Six identical neutral agents, temp 0.3 | 0.506 / 50% | 0.504 / 50% |
+| Six personas, temp 0.0 | 0.396 / 62% | 0.390 / 62% |
+| Six personas, temp 0.3 | 0.405 mean over 4 runs | 0.396 mean / 69% |
+| Six personas, temp 0.7 | 0.553 / 38% | 0.558 / 38% |
+
+Persona diversity drives the gain: six independent samples of one neutral agent stay at Brier 0.50. The persona answers are coarse but mostly land on the right side for strong-prior events. Temperature 0.3 (current CLI value) and 0.0 are close; 0.7 is too noisy.
+
+### Prior-anchored feed simulation (llama3.2:1b, 3 rounds x 6 agents)
+
+We made a copy of `events-2026` where each agent starts near the base-rate mean (offsets -4 to +4 view points). This is an ablation of "good prior + crowd feed", not a pure crowd score: the starting stances already contain the poll/market information.
+
+| Set-up | Brier | Accuracy |
+|---|---:|---:|
+| Base rate only (starting prior) | 0.282 | 75% (6/8) |
+| Prior-anchored feed simulation | 0.408 | 75% (6/8) |
+| Neutral-start feed simulation | 0.543 | 38% (3/8) |
+
+The anchored feed keeps the right side on strong-prior events and matches the base accuracy, but it drifts a lot on close events and toward the middle on some strong ones:
+
+- World Cup: 57.5% Spain at start -> 61% Spain.
+- Virginia: 52% Yes -> 64% Yes.
+- Thailand: 63.4% Yes -> 52% Yes.
+- Brazil runoff: 51% Flavio -> 63% Flavio (outcome Lula).
+- US House: 94% Dem -> 98% Dem; US Senate: 76.5% Dem -> 57% Dem; Scotland: 88% SNP -> 68% SNP.
+- New Zealand seats: 50% -> 67% Labour (outcome National).
+
+An offline log-odds blend of the final crowd with the starting prior gives Brier 0.411 at weight 1.0 (final only), 0.370 at 0.75, 0.335 at 0.5, 0.306 at 0.25, and 0.282 at 0.0 (prior only). The best weight is 0. The gain in the anchored run comes from the starting prior, not from feed drift. On toss-up events the feed amplified a wrong side (Brazil, New Zealand seats), and on US Senate and Scotland it pulled strong priors back toward 50.
+
+Practical read: set scenario starting stances near your pre-event prior when you run small models. Do not expect feed drift to add information beyond that prior on factual questions; use the scalar poll or a bigger model for the numbers.
+
+## 7. Findings and recommendations
 
 1. **Small models can run the mechanics, but they cannot yet forecast factual election questions.** They parse actions, follow schemas and run quickly; their numeric forecasts are close to noise until about 3B, and even 3B trails a single Flash-Lite call and the base rate.
-2. **Simulation is better than a poll for sub-2B models on this set**, because bounded social updates keep views near the middle instead of making an overconfident wrong call. That is a low bar: near-50% is not skill.
+2. **Neutral-start simulation is safer than the old list poll for sub-2B models, but the scalar persona poll beats simulation for llama3.2:1b** (0.40 vs 0.543 Brier). Near-50% neutral simulation is not skill; the scalar poll gain comes from diverse personas voting on a minimal grounded prompt.
 3. **The single big agent is the current accuracy anchor** (Brier ~0.30, 62%, 1 call per event). For prediction quality, use a bigger model (local 3B+ or cloud) for the forecast prior, and use small models for the many-agent reaction texture, counterfactual forks and what-if exploration.
 4. **Do not judge small models by pretty text.** Echo share stayed 0.81-0.89 for qwen2.5:0.5b even after anti-echo prompt wording, and the prompt rewrite caused more bias. Keep objective metrics (ignore rate, echo share, delta bias, Brier/log loss/ECE).
 5. **A scalar 0-100 poll is the first real small-model gain on this set, but only for llama3.2:1b.** With personas and log-odds pooling it gets about 0.40 Brier and 69% accuracy in 6 calls/event, far better than its feed simulation (0.543). It does not help qwen3/gemma/1.5b. Do not assume one prompt works across models; benchmark per model.
-6. **Blending small crowd probabilities with the base rate gives no gain on these eight events.** Fitting a log-odds blend weight `alpha` on the feed-simulation runs puts the best `alpha` at 0.00 for every model (Brier stays at the base-rate 0.282). On this set the small crowd adds no information over the poll/market prior; it needs a different mechanism or better evidence handling before it can improve a strong prior.
-7. **Next experiments** (highest value first):
+6. **Blending small crowd probabilities with the base rate gives no gain on these eight events.** Fitting a log-odds blend weight `alpha` on neutral-start feed runs puts the best `alpha` at 0.00 for every model, and the prior-anchored run also picks 0.00. On this set the small crowd adds no information over the poll/market prior; it needs a different mechanism or better evidence handling before it can improve a strong prior.
+7. **Starting stances matter more than extra rounds for small models.** Anchoring starts near a good prior moves llama3.2:1b from 0.543 to 0.408 Brier and from 38% to 75% accuracy, matching the base rate's picks. The drift itself is noise on this set: keep the prior and do not let feed rounds move close events far.
+8. **Next experiments** (highest value first):
    - Repeat llama3.2:1b scalar poll across seeds and a larger event set (30+) to confirm the ~0.40 Brier gain; try other instruction-tuned 1B models (e.g., Qwen2.5-Instruct vs base, SmolLM2, Phi-1.5) with the same scalar prompt.
    - Try the scalar prompt with a **mix of agent personas plus a neutral/factual persona** and temperature sweeps; check whether llama's coarse answers are stable or prompt-lucky.
    - Combine the scalar poll with the feed simulation (for example, use the poll to set starting views or to blend with the final crowd) and score on Brier, not on drift alone.

@@ -111,7 +111,13 @@
     <section id="tab-scores" class="tab-panel">
       <div class="card">
         <h2>Scoring against real events</h2>
-        <p class="muted">Run <code>manyglass score --events examples/events.json --backend ...</code> to score crowd runs, a single big agent, and a base rate on dated events with known outcomes. The latest result is shown here.</p>
+        <p class="muted">Score crowd runs, a single big agent, and a base rate on dated events with known outcomes. Use the button below (bundled sample events, backend from the Run tab), or the CLI: <code>manyglass score --events examples/events.json --backend ...</code>. The latest result is shown here.</p>
+        <div class="row">
+          <label>Seeds per event <input id="score-runs" type="number" value="1" min="1" max="50"></label>
+          <label>Rounds (optional) <input id="score-rounds" type="number" min="1" placeholder="from scenario"></label>
+          <button id="run-score" class="primary">Score sample events now</button>
+          <span id="score-hint" class="muted">Start the browser worker first for the browser backend. One seed and 1 round is the quickest check.</span>
+        </div>
         <div id="scores-view" class="muted">Loading...</div>
       </div>
     </section>

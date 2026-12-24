@@ -459,4 +459,9 @@ fn shipped_example_event_set_is_valid() {
             "Manchester City"
         ]
     );
+
+    // The bundled copy used by the web UI matches the shipped file.
+    let bundled = manyglass_core::example_event_set().unwrap();
+    assert_eq!(bundled.events.len(), 4);
+    assert!(manyglass_core::EXAMPLE_EVENTS_JSON.contains("brexit-2016"));
 }

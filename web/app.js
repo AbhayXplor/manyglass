@@ -786,6 +786,48 @@ async function deleteRun(id) {
 
 // ---------------------------------------------------------------- scoring
 
+function setScoreHint(text, kind = "muted") {
+  const hint = $("score-hint");
+  hint.textContent = text;
+  hint.className = kind;
+}
+
+$("run-score").addEventListener("click", () => {
+  runScores().catch((err) => setScoreHint(err.message, "error"));
+});
+
+async function runScores() {
+  const runs = Number($("score-runs").value || 1);
+  if (!Number.isInteger(runs) || runs < 1 || runs > 50) {
+    setScoreHint("Seeds per event must be a whole number from 1 to 50.", "error");
+    return;
+  }
+  const backend = $("backend").value;
+  const body = { runs, backend };
+  const rounds = $("score-rounds").value.trim();
+  if (rounds) body.rounds = Number(rounds);
+  if (backend === "provider") {
+    body.provider = $("run-provider").value;
+    body.model = $("run-model").value.trim();
+    if (!body.model) {
+      setScoreHint("Pick or type a model for the provider backend in the Run tab.", "error");
+      return;
+    }
+  }
+  const button = $("run-score");
+  button.disabled = true;
+  setScoreHint("Scoring the 4 sample events. The crowd runs first, then one big-agent prompt per event. This can take a few minutes.", "muted");
+  try {
+    const { data } = await api("/api/scores", { method: "POST", body });
+    const view = $("scores-view");
+    view.className = "report";
+    view.innerHTML = renderReport(data.markdown || "");
+    setScoreHint("Scoring finished and saved to data/scores.json.", "ok");
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function loadScores() {
   const view = $("scores-view");
   try {

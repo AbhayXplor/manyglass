@@ -1,0 +1,806 @@
+{
+  "name": "2026 dated events (eight binary events with known outcomes)",
+  "notes": "Eight dated events from 2026 with outcomes from public results (sources in docs/research/events-2026.md). Scenarios use only information known before the event. Agents are balanced around the middle of the view scale, and the winning option is not always on the same side of the scale, so starting stances and a simple positive drift cannot leak the outcome. Base rates are rough pre-event polls or markets, not ground-truth probabilities. This is a small hand-written set: read scores with the event count and sources in mind.",
+  "events": [
+    {
+      "id": "wc-2026-final",
+      "date": "2026-07-19",
+      "outcome": "Spain",
+      "base_rates": [
+        0.575,
+        0.425
+      ],
+      "base_rate_note": "Pre-final 90-minute market (Polymarket, 16 July 2026): Spain 41.5%, draw 31.5%, Argentina 26.5%. Splitting the draw evenly gives Spain about 57.5% to lift the trophy. Spain won 1-0 after extra time on 19 July 2026.",
+      "scenario": {
+        "title": "FIFA World Cup 2026 final (19 July 2026)",
+        "seed_text": "On 19 July 2026 Spain play Argentina in the FIFA World Cup final at MetLife Stadium in New Jersey. Spain are the European champions and have reached the final with a strong defence. Argentina are the defending world champions and are led by Lionel Messi. Before kick-off, a public market prices Spain at 41.5% to win in 90 minutes, a draw at 31.5% and Argentina at 26.5%. Pundits expect a tight final.",
+        "question": "Which team wins the 2026 FIFA World Cup final?",
+        "options": [
+          "Spain",
+          "Argentina"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Camille",
+            "group": "Spain fans",
+            "bio": "Madrid student who points to Spain's passing and their semi-final win over France.",
+            "stance": 32,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Diego",
+            "group": "Spain fans",
+            "bio": "Retired coach who thinks Spain's defence has been the best in the tournament.",
+            "stance": 28,
+            "influence": 60,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Lucia",
+            "group": "Argentina fans",
+            "bio": "Buenos Aires teacher who has watched every Argentina match and trusts Messi in a final.",
+            "stance": 68,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Mateo",
+            "group": "Argentina fans",
+            "bio": "Barman who thinks Argentina's big-game experience will decide a close final.",
+            "stance": 72,
+            "influence": 45,
+            "activity": 0.9,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Tariq",
+            "group": "neutral fans",
+            "bio": "Neutral viewer who expects extra time and thinks the market is right that it is close.",
+            "stance": 50,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Rosa",
+            "group": "neutral fans",
+            "bio": "Reads previews and thinks Spain have looked slightly better, but sees Argentina's attack as dangerous.",
+            "stance": 46,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "va-redistrict-2026",
+      "date": "2026-04-21",
+      "outcome": "Yes",
+      "base_rates": [
+        0.52,
+        0.48
+      ],
+      "base_rate_note": "Washington Post/Schar poll (26-31 March 2026, likely voters): 52% support, 47% oppose. Yes won 51.7% to 48.3% on 21 April 2026. The Virginia Supreme Court voided the referendum on 8 May 2026; the event scores the ballot answer, not the later court ruling.",
+      "scenario": {
+        "title": "Virginia redistricting referendum (21 April 2026)",
+        "seed_text": "On 21 April 2026 Virginia voters decide on a constitutional amendment. A 'yes' vote lets the General Assembly temporarily adopt new congressional districts to restore fairness in the 2026 elections, with the standard process returning after the 2030 census. Supporters say it answers partisan maps drawn in other states. Opponents call it a partisan power grab and say districts should reflect Virginia's political makeup. A Washington Post/Schar poll in early April found likely voters split 52% yes to 47% no, with opponents more motivated to vote.",
+        "question": "Will Virginia voters approve the redistricting amendment?",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Hannah",
+            "group": "amendment supporters",
+            "bio": "Teacher who thinks the state needs to respond to partisan maps elsewhere.",
+            "stance": 36,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Yusuf",
+            "group": "amendment supporters",
+            "bio": "Student focused on fair maps and thinks the amendment is a temporary fix.",
+            "stance": 32,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Martin",
+            "group": "amendment opponents",
+            "bio": "Small business owner who thinks the amendment is a power grab and trusts the normal redistricting process.",
+            "stance": 68,
+            "influence": 60,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Aisha",
+            "group": "amendment opponents",
+            "bio": "Local activist who says districts should reflect the state's political balance.",
+            "stance": 64,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Claire",
+            "group": "undecided voters",
+            "bio": "Retired office manager who dislikes gerrymandering but worries about changing the rules just before an election.",
+            "stance": 54,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Ben",
+            "group": "undecided voters",
+            "bio": "Freelance designer who reads both sides and wants clear legal wording before voting yes.",
+            "stance": 50,
+            "influence": 50,
+            "activity": 0.8,
+            "follows": [
+              0,
+              1,
+              4
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "thailand-referendum-2026",
+      "date": "2026-02-08",
+      "outcome": "Yes",
+      "base_rates": [
+        0.366,
+        0.634
+      ],
+      "base_rate_note": "NIDA Poll before the vote: 54.68% approve, 31.54% disapprove, 13.78% no opinion. Excluding no opinion gives about 63% Yes. The official count had 60.16% Yes of valid ballots (including no-opinion ballots) or 65.8% of for/against votes.",
+      "scenario": {
+        "title": "Thailand constitutional referendum (8 February 2026)",
+        "seed_text": "On 8 February 2026 Thailand holds a general election and a referendum on writing a new constitution. The referendum asks whether voters approve a new charter to replace the 2017 constitution. A NIDA poll found 54.68% approve, 31.54% disapprove and 13.78% with no opinion. The same poll expected Bhumjaithai to win the most seats. Campaigns focus on military influence in the senate, political stability and the economy.",
+        "question": "Will a majority of Thai voters approve the new constitution?",
+        "options": [
+          "No",
+          "Yes"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Somchai",
+            "group": "charter supporters",
+            "bio": "Shop owner in Bangkok who wants a new charter to reduce military influence in politics.",
+            "stance": 68,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Mali",
+            "group": "charter supporters",
+            "bio": "University student active in civic groups who thinks the 2017 charter is undemocratic.",
+            "stance": 62,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Anan",
+            "group": "charter opponents",
+            "bio": "Retired civil servant who fears months of political uncertainty and likes the current system.",
+            "stance": 32,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Nok",
+            "group": "charter opponents",
+            "bio": "Small farmer who thinks politicians will write rules that only help themselves.",
+            "stance": 26,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Kanya",
+            "group": "undecided voters",
+            "bio": "Nurse who wants reform but worries the wording of the referendum gives too much power to parties.",
+            "stance": 50,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Prasit",
+            "group": "undecided voters",
+            "bio": "Taxi driver who has not followed the campaign closely and asks what changes after the vote.",
+            "stance": 54,
+            "influence": 50,
+            "activity": 0.8,
+            "follows": [
+              0,
+              1,
+              2
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "brazil-runoff-2026",
+      "date": "2026-10-25",
+      "outcome": "Lula",
+      "base_rates": [
+        0.51,
+        0.49
+      ],
+      "base_rate_note": "Final polls before the runoff put Flavio Bolsonaro slightly ahead in valid votes: Datafolha 51-49, Quaest 51-49, AtlasIntel 50.8-49.2, all within the margin of error.",
+      "scenario": {
+        "title": "Brazil presidential runoff (25 October 2026)",
+        "seed_text": "On 25 October 2026 Brazil holds the second round of its presidential election between Senator Flavio Bolsonaro (PL) and President Luiz Inacio Lula da Silva (PT). In the first round on 4 October, Flavio Bolsonaro won 47.0% and Lula 45.2%. Final polls before the runoff put Flavio Bolsonaro ahead by about 2 points in valid votes (around 51-49), within the margin of error. Lula seeks a fourth non-consecutive term. Bolsonaro's campaign focuses on change, security and the economy; Lula's campaign focuses on jobs, social programs and experience.",
+        "question": "Who wins the 2026 Brazilian presidential runoff?",
+        "options": [
+          "Flavio Bolsonaro",
+          "Lula"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Rafael",
+            "group": "Bolsonaro supporters",
+            "bio": "Mechanic in Sao Paulo who wants a change of government and trusts the final polls.",
+            "stance": 38,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Beatriz",
+            "group": "Bolsonaro supporters",
+            "bio": "Evangelical church volunteer who thinks security and family policy matter most.",
+            "stance": 32,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Carlos",
+            "group": "Lula supporters",
+            "bio": "Factory union representative in Bahia who credits Lula for jobs and social programs.",
+            "stance": 62,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Mariana",
+            "group": "Lula supporters",
+            "bio": "Nurse in Recife who worries about cuts to public health and thinks polls underestimate Lula.",
+            "stance": 68,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Joao",
+            "group": "undecided voters",
+            "bio": "Small shop owner who dislikes both campaigns and wants a stable economy.",
+            "stance": 50,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              1,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Larissa",
+            "group": "undecided voters",
+            "bio": "Student who says the polls are too close to call and plans to decide late.",
+            "stance": 48,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              1,
+              2
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "us-house-2026",
+      "date": "2026-11-03",
+      "outcome": "Democratic Party wins control",
+      "base_rates": [
+        0.94,
+        0.06
+      ],
+      "base_rate_note": "Polymarket on the eve of the election (AFOS Analytics): Democrats 94.5% in the House. The eve poll average was D+7.66. Democrats won control; the projected House was about 250-162.",
+      "scenario": {
+        "title": "US House elections (3 November 2026)",
+        "seed_text": "On 3 November 2026 all 435 seats in the US House are up. Republicans hold a narrow majority (220-215). History: the president's party usually loses House seats in midterm elections. Polls in late October show Democrats ahead by about 7.7 points in the national vote. Forecasts give Democrats an 80-95% chance to win the majority, and prediction markets about 94%. Voters name the cost of living, immigration and democracy as top issues.",
+        "question": "Which party wins control of the US House in 2026?",
+        "options": [
+          "Democratic Party wins control",
+          "Republican Party keeps control"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Hannah",
+            "group": "Democratic voters",
+            "bio": "Teacher who thinks the cost of living and healthcare are on the ballot.",
+            "stance": 36,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Yusuf",
+            "group": "Democratic voters",
+            "bio": "Graduate student who volunteers for a get-out-the-vote group.",
+            "stance": 32,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Martin",
+            "group": "Republican voters",
+            "bio": "Small business owner who thinks polls miss Republican turnout and wants lower taxes.",
+            "stance": 68,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Claire",
+            "group": "Republican voters",
+            "bio": "Retired office manager who votes Republican and thinks the polls understate her party.",
+            "stance": 64,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "David",
+            "group": "independent voters",
+            "bio": "Independent who reads forecasts closely and thinks the House is likely to flip.",
+            "stance": 46,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Aisha",
+            "group": "independent voters",
+            "bio": "Nurse who dislikes both parties and is not sure the polls will hold.",
+            "stance": 56,
+            "influence": 45,
+            "activity": 0.8,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "us-senate-2026",
+      "date": "2026-11-03",
+      "outcome": "Democratic Party wins control",
+      "base_rates": [
+        0.235,
+        0.765
+      ],
+      "base_rate_note": "Polymarket on the eve of the election (AFOS Analytics): Democrats 76.5% in the Senate. Published forecasts ranged from 62% to 85% Democratic. Democrats won control; the projected Senate was 54-44.",
+      "scenario": {
+        "title": "US Senate elections (3 November 2026)",
+        "seed_text": "On 3 November 2026, 35 US Senate seats are up. Republicans hold a 53-47 majority. Democrats need a net gain of four seats for a 51-49 majority; a 50-50 tie goes to Republican Vice President JD Vance. Late polling shows Democrats ahead by about 7.7 points nationally. Forecasts give Democrats a 62-85% chance to win control, and prediction markets about 76%. Close races include Iowa, Maine, North Carolina, Ohio and Texas.",
+        "question": "Which party wins control of the US Senate in 2026?",
+        "options": [
+          "Republican Party keeps control",
+          "Democratic Party wins control"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Sofia",
+            "group": "Democratic voters",
+            "bio": "City office worker who thinks the Senate map finally favours Democrats.",
+            "stance": 66,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Jack",
+            "group": "Democratic voters",
+            "bio": "Teacher who worries the polls understate Republican turnout in close states.",
+            "stance": 58,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Emma",
+            "group": "Republican voters",
+            "bio": "Store manager who thinks the Senate map and incumbents will keep Republicans in control.",
+            "stance": 34,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Liam",
+            "group": "Republican voters",
+            "bio": "Rancher who expects close races to break for Republicans as they often do.",
+            "stance": 38,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Priya",
+            "group": "independent voters",
+            "bio": "Analyst who reads forecasts and thinks the Senate is close but leans Democratic.",
+            "stance": 52,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              3,
+              5
+            ]
+          },
+          {
+            "name": "Noah",
+            "group": "independent voters",
+            "bio": "Retired engineer who thinks a 50-50 Senate is a real possibility.",
+            "stance": 48,
+            "influence": 45,
+            "activity": 0.8,
+            "follows": [
+              0,
+              1,
+              2
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "scotland-2026",
+      "date": "2026-05-07",
+      "outcome": "Yes",
+      "base_rates": [
+        0.12,
+        0.88
+      ],
+      "base_rate_note": "Pre-election polling had the SNP well ahead of Labour and Reform UK on both votes, and most projections put the SNP first. The base rate is a rough summary of that lead, not a seat model. The SNP won 58 seats; Labour and Reform UK won 17 each.",
+      "scenario": {
+        "title": "Scottish Parliament election (7 May 2026)",
+        "seed_text": "On 7 May 2026 Scotland votes for its Parliament. The SNP has led the Scottish government. Campaign polls put the SNP well ahead of Labour and Reform UK on both the constituency and list votes, though its support is down from 2021; Labour and Reform UK are close for second place, and the Greens are expected to do well on the list vote. Many projections see the SNP winning the most seats, though the electoral system makes exact seat totals hard to predict. The Parliament has 129 seats.",
+        "question": "Does the SNP win the most seats in the 2026 Scottish Parliament election?",
+        "options": [
+          "No",
+          "Yes"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Callum",
+            "group": "SNP supporters",
+            "bio": "Glasgow student who thinks the SNP will still win the most seats despite a smaller lead.",
+            "stance": 68,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Isla",
+            "group": "SNP supporters",
+            "bio": "Nurse in Dundee who trusts the constituency polling and wants another independence vote.",
+            "stance": 76,
+            "influence": 50,
+            "activity": 0.9,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Fraser",
+            "group": "Labour supporters",
+            "bio": "Trade union member in Edinburgh who thinks Labour can close the gap on list seats.",
+            "stance": 32,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Morag",
+            "group": "Reform UK supporters",
+            "bio": "Small business owner in Aberdeen who thinks Reform's surge can win many list seats.",
+            "stance": 28,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Andrew",
+            "group": "undecided voters",
+            "bio": "Retired teacher who thinks the SNP will be largest but with a much smaller lead.",
+            "stance": 52,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Kirsty",
+            "group": "undecided voters",
+            "bio": "Freelance designer who says the polls are noisy and small parties could surprise on the list.",
+            "stance": 48,
+            "influence": 45,
+            "activity": 0.8,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "nz-election-2026",
+      "date": "2026-11-07",
+      "outcome": "National Party wins most seats",
+      "base_rates": [
+        0.5,
+        0.5
+      ],
+      "base_rate_note": "Final poll average (The Count): Labour 29.3%, National 27.5%, Greens 14.7%, ACT 10.1%, NZ First 10.0%, Opportunity 6.3%. Seat totals were widely seen as too close to call, so the base rate is uniform. Official result: National 40 seats, Labour 36 (Labour won the party vote 29.9% to 28.4%).",
+      "scenario": {
+        "title": "New Zealand general election (7 November 2026)",
+        "seed_text": "On 7 November 2026 New Zealand holds a general election under MMP. Polls in the final week average Labour 29.3%, National 27.5%, Greens 14.7%, ACT 10.1%, NZ First 10.0% and Opportunity 6.3%. Labour and National are close for the most seats; electorate seats and coalition partners will decide the outcome. The new government will need support from smaller parties.",
+        "question": "Which party wins the most seats in the 2026 New Zealand general election?",
+        "options": [
+          "Labour Party wins most seats",
+          "National Party wins most seats"
+        ],
+        "rounds": 3,
+        "agents": [
+          {
+            "name": "Aroha",
+            "group": "Labour supporters",
+            "bio": "Teacher in Auckland who thinks Labour's party vote lead will turn into the most seats.",
+            "stance": 36,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              1,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Tane",
+            "group": "Labour supporters",
+            "bio": "Union organiser who trusts the final poll average and expects Labour to edge National.",
+            "stance": 42,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              0,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Emma",
+            "group": "National supporters",
+            "bio": "Farmer who thinks National's electorate seats will keep it ahead of Labour.",
+            "stance": 64,
+            "influence": 55,
+            "activity": 0.9,
+            "follows": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "James",
+            "group": "National supporters",
+            "bio": "Accountant who thinks ACT and NZ First will keep a centre-right government in power.",
+            "stance": 70,
+            "influence": 45,
+            "activity": 0.85,
+            "follows": [
+              2,
+              4,
+              5
+            ]
+          },
+          {
+            "name": "Mei",
+            "group": "undecided voters",
+            "bio": "Pharmacist who thinks the result is too close to call and cares about health funding.",
+            "stance": 50,
+            "influence": 50,
+            "activity": 0.85,
+            "follows": [
+              0,
+              2,
+              5
+            ]
+          },
+          {
+            "name": "Sam",
+            "group": "undecided voters",
+            "bio": "Hobby fisherman who says MMP seat results are hard to read from party-vote polls.",
+            "stance": 48,
+            "influence": 45,
+            "activity": 0.8,
+            "follows": [
+              0,
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

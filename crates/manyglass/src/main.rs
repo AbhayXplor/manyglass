@@ -49,6 +49,11 @@ RUN OPTIONS:
   --agent NAME|INDEX          Chat: agent name or 1-based number (default: 1)
   --message TEXT              Chat: ask one question and exit; without it, chat until exit
   --events FILE               Score: JSON file with dated events and known outcomes
+  --big-backend KIND          Score: backend for the single big agent (default: same as crowd)
+  --big-provider ID           Score: provider for the big agent
+  --big-model NAME            Score: model for the big agent (default: same as crowd)
+  --big-base-url URL          Score: OpenAI-compatible base URL for the big agent
+  --big-api-key-env VAR       Score: env var that holds the big agent API key
   --price-in USD              Score: price per 1M input tokens (for cost estimates)
   --price-out USD             Score: price per 1M output tokens (for cost estimates)
   --data DIR                  Data directory (default: ./data or $MANYGLASS_DATA)
@@ -91,6 +96,11 @@ const VALUE_FLAGS: &[&str] = &[
     "--agent",
     "--message",
     "--events",
+    "--big-backend",
+    "--big-provider",
+    "--big-model",
+    "--big-base-url",
+    "--big-api-key-env",
     "--price-in",
     "--price-out",
     "--data",
@@ -542,6 +552,33 @@ fn cmd_score(args: &[String]) -> manyglass_core::Result<()> {
             "note: using the scripted test backend. It writes fixed text and is not a real model."
         );
     }
+    // Optional separate backend for the single big agent. Any flag not given
+    // with --big- falls back to the crowd flag, so --big-model alone works.
+    let big_flags = [
+        ("--big-backend", "--backend"),
+        ("--big-provider", "--provider"),
+        ("--big-model", "--model"),
+        ("--big-base-url", "--base-url"),
+        ("--big-api-key-env", "--api-key-env"),
+    ];
+    let big_backend: Option<Box<dyn Model>> =
+        if big_flags.iter().any(|(big, _)| flag(args, big).is_some()) {
+            let mut big_args: Vec<String> = Vec::new();
+            for (big, plain) in big_flags {
+                if let Some(value) = flag(args, big).or_else(|| flag(args, plain)) {
+                    big_args.push(plain.to_string());
+                    big_args.push(value);
+                }
+            }
+            let big = make_backend(&big_args, &data)?;
+            if big.name() == "scripted-test" {
+                eprintln!("note: big-agent backend uses the scripted test model.");
+            }
+            Some(big)
+        } else {
+            None
+        };
+    let big_ref: &dyn Model = big_backend.as_deref().unwrap_or(backend.as_ref());
     let runs = parse_u64(args, "--runs")?.unwrap_or(3);
     if runs == 0 || runs > 50 {
         return Err(Error::Invalid(
@@ -554,7 +591,7 @@ fn cmd_score(args: &[String]) -> manyglass_core::Result<()> {
     let summary = manyglass_core::score_events(
         &events,
         backend.as_ref(),
-        backend.as_ref(),
+        big_ref,
         runs as u32,
         rounds,
         price_in,

@@ -1,10 +1,13 @@
 //! Scoring: compare crowd runs with a single big agent and a base rate on
 //! dated events that already happened.
 //!
-//! The crowd forecast for one event is the share of runs that pick each
-//! outcome option. The single big agent gets one plain prompt per event and
-//! returns probabilities as JSON. The base rate is a fixed pre-event reference
-//! (given in the event set) or uniform.
+//! The crowd forecast for one event comes from the final mean view of each
+//! run, mapped onto the ordered option anchors (0 = first option, 100 = last
+//! option). This gives a graded probability even with one seed, instead of a
+//! 0/100 outcome share that cannot be scored for calibration. The single big
+//! agent gets one plain prompt per event and returns probabilities as JSON.
+//! The base rate is a fixed pre-event reference (given in the event set) or
+//! uniform.
 //!
 //! Metrics: multiclass Brier score (sum over options of `(p - y)^2`, lower is
 //! better), log loss with a 0.001 floor, top-choice accuracy, pooled
@@ -26,6 +29,30 @@ use crate::scenario::Scenario;
 
 /// Floor applied to the probability of the true outcome in log loss.
 pub const LOG_FLOOR: f32 = 0.001;
+
+/// Convert a mean view (0 to 100) into a probability per option.
+///
+/// Options are placed at evenly spaced anchors from 0 (first option) to 100
+/// (last option). The view is split linearly between the two nearest anchors.
+/// For two options this is just `p_last = mean / 100`. A single option always
+/// gets probability 1. Views outside 0..100 are clamped.
+pub fn stance_probs(mean_stance: f32, options: usize) -> Vec<f32> {
+    if options == 0 {
+        return Vec::new();
+    }
+    if options == 1 {
+        return vec![1.0];
+    }
+    let mean = mean_stance.clamp(0.0, 100.0) / 100.0;
+    let step = 1.0 / (options - 1) as f32;
+    let scaled = mean / step;
+    let low = (scaled.floor() as usize).min(options - 2);
+    let frac = (scaled - low as f32).clamp(0.0, 1.0);
+    let mut probs = vec![0.0_f32; options];
+    probs[low] = 1.0 - frac;
+    probs[low + 1] = frac;
+    probs
+}
 /// Number of equal-width reliability bins for calibration.
 pub const CALIBRATION_BINS: usize = 5;
 
@@ -211,7 +238,9 @@ pub fn calibration(points: &[(f32, bool)]) -> Calibration {
     let mut positives = vec![0usize; bins_n];
     for &(p, happened) in points {
         let p = p.clamp(0.0, 1.0);
-        let index = ((p * bins_n as f32).floor() as usize).min(bins_n - 1);
+        // Add a tiny epsilon so a value a hair below a bin edge (for example
+        // 1.0 - 0.8 in f32) lands in the same bin as the exact edge value.
+        let index = ((p * bins_n as f32 + 1e-4).floor() as usize).min(bins_n - 1);
         counts[index] += 1;
         sum_p[index] += p;
         if happened {
@@ -478,7 +507,8 @@ pub struct EventScore {
     pub outcome_index: usize,
     /// Outcome options.
     pub options: Vec<String>,
-    /// Crowd probability per option (run shares).
+    /// Crowd probability per option, averaged over runs from the final mean
+    /// view mapped onto the option anchors.
     pub crowd_probs: Vec<f32>,
     /// Crowd top option.
     pub crowd_top: Option<String>,
@@ -691,18 +721,21 @@ pub fn score_events(
             .ok_or_else(|| Error::Invalid(format!("{}: outcome not in options", event.id)))?;
         let base_probs = base_rates_for(event);
 
-        // Crowd: run the seeds and use outcome shares as probabilities.
+        // Crowd: run the seeds and average the probability distribution from
+        // each run's final mean view.
         let before = crowd.usage();
-        let mut counts = vec![0u32; n];
+        let mut prob_sum = vec![0.0_f32; n];
         for offset in 0..runs {
             let result = simulate(&event.scenario, 1 + offset as u64, rounds, &crowd)?;
-            let picked = result.outcome_index.unwrap_or(0);
-            if picked < n {
-                counts[picked] += 1;
+            for (slot, p) in prob_sum
+                .iter_mut()
+                .zip(stance_probs(result.final_mean_stance, n))
+            {
+                *slot += p;
             }
         }
         let crowd_usage = Usage::since(&before, &crowd.usage());
-        let crowd_probs: Vec<f32> = counts.iter().map(|c| *c as f32 / runs as f32).collect();
+        let crowd_probs: Vec<f32> = prob_sum.into_iter().map(|p| p / runs as f32).collect();
 
         // Big agent: one prompt per event.
         let before = big.usage();
@@ -878,6 +911,7 @@ pub fn render_score_markdown(summary: &ScoreSummary) -> String {
             .map(|r| r.to_string())
             .unwrap_or_else(|| "scenario default".to_string())
     ));
+    out.push_str("- Crowd probabilities come from the final mean view mapped onto the option anchors (0 = first option, 100 = last option), averaged over seeds.\n");
     out.push_str(&format!("- Events: {}\n", summary.event_count));
     if !summary.notes.trim().is_empty() {
         out.push_str(&format!("- Set notes: {}\n", summary.notes.trim()));
@@ -1011,6 +1045,7 @@ pub fn render_score_markdown(summary: &ScoreSummary) -> String {
     out.push_str("- Brier skill vs base rate is 1 - Brier / Brier_base. Positive means better than the base rate; negative means worse.\n");
     out.push_str("- ECE is computed from pooled predictions; with few events the bins are coarse, so read it with the event count and the per-event table.\n");
     out.push_str("- Repeated seeds are not independent real events. One pair of runs is one sample; use more events and more seeds before trusting small gaps.\n");
+    out.push_str("- Option order matters: views are mapped linearly from the first option (0) to the last (100). Shuffled option order can change the mapping for three or more options.\n");
     out.push_str("- The single big agent gets one prompt per event and has no crowd dynamics. It can be stronger or weaker than the crowd.\n");
     out.push_str("- Cost uses --price-in and --price-out (USD per 1M tokens) with approximate tokens (characters / 4). Local browser models and the scripted test backend have no API fee.\n");
     out

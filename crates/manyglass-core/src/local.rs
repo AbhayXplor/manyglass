@@ -80,15 +80,28 @@ pub fn probe_models(base_url: &str) -> Option<Vec<String>> {
 }
 
 /// True when the URL host is this machine (localhost, 127.0.0.1, or ::1).
+///
+/// Userinfo is rejected: `http://127.0.0.1@other-host/` points at
+/// `other-host`, not this machine.
 pub fn is_loopback_url(base_url: &str) -> bool {
-    let rest = base_url
+    let Some(rest) = base_url
         .strip_prefix("http://")
         .or_else(|| base_url.strip_prefix("https://"))
-        .unwrap_or("");
-    let host_port = rest.split('/').next().unwrap_or("");
-    let host = match host_port.strip_prefix('[') {
-        Some(bracketed) => bracketed.split(']').next().unwrap_or(""),
-        None => host_port.split(':').next().unwrap_or(""),
+    else {
+        return false;
+    };
+    let Some(authority) = rest.split(['/', '?', '#']).next() else {
+        return false;
+    };
+    if authority.is_empty() || authority.contains('@') {
+        return false;
+    }
+    let host = match authority.strip_prefix('[') {
+        Some(bracketed) => match bracketed.split_once(']') {
+            Some((host, after)) if after.is_empty() || after.starts_with(':') => host,
+            _ => return false,
+        },
+        None => authority.split(':').next().unwrap_or(""),
     };
     host.eq_ignore_ascii_case("localhost") || host == "127.0.0.1" || host == "::1"
 }
@@ -226,6 +239,26 @@ mod tests {
         assert!(!is_loopback_url("http://192.168.1.20:11434/v1"));
         assert!(!is_loopback_url("file:///tmp/x"));
         assert!(!is_loopback_url(""));
+        assert!(
+            !is_loopback_url("http://127.0.0.1:11434@10.255.255.1:9/v1"),
+            "userinfo must not hide a remote host"
+        );
+        assert!(!is_loopback_url("http://localhost@example.com/v1"));
+        assert!(!is_loopback_url("http://127.0.0.1:11434@example.com/v1"));
+        assert!(!is_loopback_url("http://[::1]@example.com/v1"));
+        assert!(!is_loopback_url("http://[::1]suffix/v1"));
+        assert!(!is_loopback_url("http://127.0.0.1.evil.test/v1"));
+    }
+
+    #[test]
+    fn rejects_userinfo_endpoint_before_any_network_call() {
+        let err = resolve_model(
+            Some("http://127.0.0.1:11434@10.255.255.1:9/v1"),
+            Some("qwen2.5:0.5b"),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(err.contains("only talks to this machine"), "{err}");
     }
 
     #[test]

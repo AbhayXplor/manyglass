@@ -51,4 +51,5 @@ Crowd numbers are mean (range) over three runs; lower is better.
 - 30 events is still small; 3 runs per model is not enough to separate differences under about 0.03 Brier.
 - Base rates are rounded references and several sports odds were de-vigged; some base rates themselves are noisy.
 - Big reference is one cloud model (Gemini Flash-Lite); local 3B+ big models and other cloud models were not compared here.
-- Next: add poll support for `--runs` (independent polls averaged per event) in the engine; add more election/referendum events and non-English events; test evidence extraction or a larger prior model; start Track B reaction cases and the JSONL exporter issues (#81, #82).
+- Poll mode now supports `--runs N` (PR for issue #84): N independent polls per event are averaged. Re-run Track A with `--runs 3` before treating pooled numbers as final.
+- Next: add more election/referendum events and non-English events; test evidence extraction or a larger prior model; start Track B reaction cases and the JSONL exporter issues (#81, #82).

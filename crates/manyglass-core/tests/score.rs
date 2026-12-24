@@ -372,7 +372,7 @@ fn score_events_end_to_end_with_fake_models() {
     let report = render_score_markdown(&summary);
     assert!(report.contains("# Manyglass score: Test set"), "{report}");
     assert!(
-        report.contains("| Metric | Crowd (2 seeds) | Single big agent | Base rate |"),
+        report.contains("| Metric | Crowd (2 runs) | Single big agent | Base rate |"),
         "{report}"
     );
     assert!(
@@ -420,7 +420,7 @@ fn unparsable_big_reply_falls_back_to_uniform_and_is_flagged() {
     assert_eq!(summary.big_cost_usd, None);
     let report = render_score_markdown(&summary);
     assert!(
-        report.contains("| Metric | Crowd (1 seed) | Single big agent | Base rate |"),
+        report.contains("| Metric | Crowd (1 run) | Single big agent | Base rate |"),
         "{report}"
     );
     assert!(report.contains("(parse fallback)"), "{report}");
@@ -745,8 +745,8 @@ fn score_poll_mode_pools_agent_forecasts_and_counts_fallbacks() {
         reply: r#"{"probabilities":[0.5,0.5]}"#.into(),
     };
 
-    // Three agents say [0.9, 0.1], one says [0.1, 0.9]. Log-odds pooling gives
-    // [0.75, 0.25], whatever the seed count.
+    // Three agents say [0.9, 0.1], one says [0.1, 0.9] in every run. Log-odds
+    // pooling gives [0.75, 0.25]; three runs repeat the poll and average it.
     let poll = PollModel { bad_fourth: false };
     let summary = manyglass_core::score_events_with_mode(
         &events,
@@ -768,9 +768,12 @@ fn score_poll_mode_pools_agent_forecasts_and_counts_fallbacks() {
     assert_eq!(a.crowd_top.as_deref(), Some("A"));
     assert!(a.crowd_correct);
     approx(a.crowd_brier, 0.125, 1e-5);
-    assert_eq!(a.crowd_runs, 1, "seed count is not used by poll mode");
+    assert_eq!(a.crowd_runs, 3, "poll runs are averaged per event");
     assert_eq!(a.crowd_fallbacks, 0);
-    assert_eq!(a.crowd_usage.calls, 4, "one forecast prompt per agent");
+    assert_eq!(
+        a.crowd_usage.calls, 12,
+        "four agents x three independent poll runs"
+    );
     assert_eq!(a.big_usage.calls, 1);
     let report = render_score_markdown(&summary);
     assert!(

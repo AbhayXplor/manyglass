@@ -17,10 +17,11 @@ use crate::engine::simulate_with_progress;
 use crate::error::{Error, Result};
 use crate::inference::Model;
 use crate::providers::{self, CloudModel};
-use crate::report::render_markdown;
+use crate::report::{render_markdown, render_multi_markdown};
 use crate::scenario::Scenario;
 use crate::store::{new_run_id, Store};
-use crate::types::ProgressEvent;
+use crate::summary::summarize;
+use crate::types::{ProgressEvent, RunResult};
 use crate::worker_pool::BrowserPool;
 
 /// One file served from memory (the UI is embedded in the binary).
@@ -67,6 +68,12 @@ pub struct JobView {
     pub mean_stance: f32,
     /// Error text when status is `error`.
     pub error: Option<String>,
+    /// 1-based index of the seed run in progress.
+    pub run_index: u32,
+    /// Total number of seed runs in this job.
+    pub run_count: u32,
+    /// Ids of runs saved so far.
+    pub run_ids: Vec<String>,
 }
 
 /// Shared server state.
@@ -255,6 +262,8 @@ struct CreateRunRequest {
     seed: Option<u64>,
     #[serde(default)]
     rounds: Option<u32>,
+    #[serde(default)]
+    runs: Option<u32>,
 }
 
 fn default_backend() -> String {
@@ -268,7 +277,12 @@ fn start_run(state: &Arc<AppState>, body: &str) -> std::result::Result<(u16, Val
     scenario.validate()?;
     let seed = request.seed.unwrap_or(1);
     let rounds = request.rounds;
-    let total_rounds = scenario.effective_rounds(rounds);
+    let runs = request.runs.unwrap_or(1);
+    if runs == 0 || runs > 20 {
+        return Err(Error::Invalid("runs must be from 1 to 20".into()));
+    }
+    let scenario_rounds = scenario.effective_rounds(rounds);
+    let total_rounds = scenario_rounds.saturating_mul(runs);
 
     let model: Box<dyn Model> = match request.backend.as_str() {
         "browser" => Box::new(state.pool.clone()),
@@ -309,53 +323,88 @@ fn start_run(state: &Arc<AppState>, body: &str) -> std::result::Result<(u16, Val
             posts: 0,
             mean_stance: 0.0,
             error: None,
+            run_index: 1,
+            run_count: runs,
+            run_ids: Vec::new(),
         },
     );
 
     let shared = Arc::clone(state);
-    let run_id = id.clone();
+    let job_id = id.clone();
     thread::spawn(move || {
-        let mut actions_total = 0usize;
-        let outcome = {
-            let mut on_progress = |event: ProgressEvent| {
-                actions_total += event.actions;
-                if let Some(job) = shared.jobs.lock().unwrap().get_mut(&run_id) {
-                    job.round = event.round;
-                    job.total_rounds = event.total_rounds;
-                    job.actions = actions_total;
-                    job.posts = event.posts;
-                    job.mean_stance = event.mean_stance;
+        let mut results: Vec<RunResult> = Vec::with_capacity(runs as usize);
+        let mut cumulative_actions = 0usize;
+        let mut failure: Option<String> = None;
+
+        for offset in 0..runs {
+            let run_seed = seed + offset as u64;
+            let mut run_actions = 0usize;
+            let outcome = {
+                let mut on_progress = |event: ProgressEvent| {
+                    run_actions += event.actions;
+                    if let Some(job) = shared.jobs.lock().unwrap().get_mut(&job_id) {
+                        job.run_index = offset + 1;
+                        job.round = offset * scenario_rounds + event.round;
+                        job.total_rounds = total_rounds;
+                        job.actions = cumulative_actions + run_actions;
+                        job.posts = event.posts;
+                        job.mean_stance = event.mean_stance;
+                    }
+                };
+                simulate_with_progress(&scenario, run_seed, rounds, &*model, &mut on_progress)
+            };
+            let result = match outcome {
+                Ok(result) => result,
+                Err(err) => {
+                    failure = Some(format!("seed {run_seed}: {err}"));
+                    break;
                 }
             };
-            simulate_with_progress(&scenario, seed, rounds, &*model, &mut on_progress)
-        };
-
-        match outcome {
-            Ok(result) => {
-                let saved = shared
-                    .store
-                    .lock()
-                    .unwrap()
-                    .save_run_as(&run_id, &scenario, &result);
-                if let Some(job) = shared.jobs.lock().unwrap().get_mut(&run_id) {
-                    match saved {
-                        Ok(()) => {
-                            job.status = RunStatus::Done;
-                            job.round = result.rounds;
-                            job.posts = result.posts.len();
-                            job.mean_stance = result.final_mean_stance;
-                        }
-                        Err(err) => {
-                            job.status = RunStatus::Error;
-                            job.error = Some(format!("could not save run: {err}"));
-                        }
+            let run_id = if offset == 0 {
+                job_id.clone()
+            } else {
+                new_run_id(run_seed)
+            };
+            let saved = shared
+                .store
+                .lock()
+                .unwrap()
+                .save_run_as(&run_id, &scenario, &result);
+            match saved {
+                Ok(()) => {
+                    cumulative_actions += run_actions;
+                    if let Some(job) = shared.jobs.lock().unwrap().get_mut(&job_id) {
+                        job.run_ids.push(run_id);
                     }
+                    results.push(result);
+                }
+                Err(err) => {
+                    failure = Some(format!("could not save run: {err}"));
+                    break;
                 }
             }
-            Err(err) => {
-                if let Some(job) = shared.jobs.lock().unwrap().get_mut(&run_id) {
+        }
+
+        let outcome = match failure {
+            Some(message) => Err(message),
+            None => {
+                let last = results.last().expect("at least one run finished");
+                Ok((last.rounds, last.posts.len(), last.final_mean_stance))
+            }
+        };
+        if let Some(job) = shared.jobs.lock().unwrap().get_mut(&job_id) {
+            match outcome {
+                Ok((rounds_done, posts, mean_stance)) => {
+                    job.status = RunStatus::Done;
+                    job.run_index = runs;
+                    job.round = rounds_done.saturating_mul(runs);
+                    job.total_rounds = job.round;
+                    job.posts = posts;
+                    job.mean_stance = mean_stance;
+                }
+                Err(message) => {
                     job.status = RunStatus::Error;
-                    job.error = Some(err.to_string());
+                    job.error = Some(message);
                 }
             }
         }
@@ -394,6 +443,8 @@ fn get_run(state: &Arc<AppState>, id: &str) -> std::result::Result<(u16, Value),
                             "actions": job.actions,
                             "posts": job.posts,
                             "mean_stance": job.mean_stance,
+                            "run_index": job.run_index,
+                            "run_count": job.run_count,
                         }
                     }),
                 ));
@@ -404,7 +455,33 @@ fn get_run(state: &Arc<AppState>, id: &str) -> std::result::Result<(u16, Value),
                     json!({ "id": id, "status": "error", "error": job.error }),
                 ));
             }
-            RunStatus::Done => {}
+            RunStatus::Done => {
+                if job.run_count > 1 && job.run_ids.len() as u32 == job.run_count {
+                    let mut loaded = Vec::new();
+                    {
+                        let store = state.store.lock().unwrap();
+                        for run_id in &job.run_ids {
+                            loaded.push(store.load_run(run_id)?);
+                        }
+                    }
+                    let results: Vec<RunResult> =
+                        loaded.iter().map(|run| run.result.clone()).collect();
+                    let summary = summarize(&results)?;
+                    let report = render_multi_markdown(&summary);
+                    let last = loaded.last().expect("at least one loaded run");
+                    return Ok((
+                        200,
+                        json!({
+                            "id": id,
+                            "status": "done",
+                            "report": report,
+                            "summary": summary,
+                            "run_ids": job.run_ids,
+                            "result": last.result,
+                        }),
+                    ));
+                }
+            }
         }
     }
 

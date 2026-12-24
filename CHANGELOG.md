@@ -47,6 +47,10 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 
 - Web UI run view: feed posts (newest items with author, kind, likes, text) and agent cards (group, start/end view, change, influence) shown under the report for live and saved runs; all text is HTML-escaped.
 
+### Added
+
+- Web UI multi-run: a Runs (seeds) field (1 to 20) sends `runs` to `POST /api/runs`; the server runs seeds in order, saves each run, reports combined progress, and returns the multi-run summary and report; the UI shows an outcome share table with 95% ranges and the multi-run report.
+
 ### Changed
 
 - Multi-run summary: each outcome share now has a 95% Wilson interval (`low`, `high`); `MultiRunSummary` includes up to 5 representative quotes (`RunQuote`) from the runs; the multi-run report shows the range column, a quotes section, and a confidence note; CLI `--runs` prints the ranges.

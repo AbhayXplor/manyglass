@@ -177,6 +177,26 @@ fn run_requests_are_validated_and_errors_are_clean() {
     assert!(body.contains("bad request JSON"), "{body}");
 
     let scenario: Value = serde_json::from_str(EXAMPLE).unwrap();
+    let bad_runs = json!({
+        "scenario": scenario,
+        "backend": "browser",
+        "runs": 21
+    })
+    .to_string();
+    let (status, body) = call("POST", &format!("{base}/api/runs"), Some(&bad_runs), true);
+    assert_eq!(status, 400);
+    assert!(body.contains("runs must be from 1 to 20"), "{body}");
+
+    let zero_runs = json!({
+        "scenario": scenario,
+        "backend": "browser",
+        "runs": 0
+    })
+    .to_string();
+    let (status, body) = call("POST", &format!("{base}/api/runs"), Some(&zero_runs), true);
+    assert_eq!(status, 400);
+    assert!(body.contains("runs must be from 1 to 20"), "{body}");
+
     let bad = json!({ "scenario": { "title": "", "question": "q", "options": ["a"], "agents": [{ "name": "A" }] }, "backend": "browser" }).to_string();
     let (status, body) = call("POST", &format!("{base}/api/runs"), Some(&bad), true);
     assert_eq!(status, 400);
@@ -231,6 +251,86 @@ fn run_requests_are_validated_and_errors_are_clean() {
         false,
     );
     assert_eq!(status, 404);
+}
+
+#[test]
+fn browser_multi_run_returns_summary_and_saves_each_seed() {
+    let (base, _dir) = start_server();
+    let stop = Arc::new(AtomicBool::new(false));
+    let worker = spawn_fake_worker(base.clone(), Arc::clone(&stop));
+
+    let scenario: Value = serde_json::from_str(
+        r#"{
+          "title": "Multi-run test",
+          "seed_text": "A tiny test scenario.",
+          "question": "Which way?",
+          "options": ["Low", "High"],
+          "rounds": 1,
+          "agents": [
+            { "name": "A", "group": "g1", "stance": 40, "activity": 1.0 },
+            { "name": "B", "group": "g2", "stance": 60, "activity": 1.0 },
+            { "name": "C", "group": "g1", "stance": 50, "activity": 1.0 }
+          ]
+        }"#,
+    )
+    .unwrap();
+    let payload = json!({
+        "scenario": scenario,
+        "backend": "browser",
+        "seed": 5,
+        "runs": 3
+    })
+    .to_string();
+    let (status, body) = call("POST", &format!("{base}/api/runs"), Some(&payload), true);
+    assert_eq!(status, 202, "{body}");
+    let id = serde_json::from_str::<Value>(&body).unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let view = loop {
+        let (status, body) = call("GET", &format!("{base}/api/runs/{id}"), None, false);
+        assert_eq!(status, 200, "{body}");
+        let value: Value = serde_json::from_str(&body).unwrap();
+        if value["status"] == "done" {
+            break value;
+        }
+        assert_ne!(value["status"], "error", "run failed: {body}");
+        assert!(
+            Instant::now() < deadline,
+            "multi-run did not finish: {body}"
+        );
+        thread::sleep(Duration::from_millis(50));
+    };
+    stop.store(true, Ordering::SeqCst);
+    worker.join().unwrap();
+
+    assert_eq!(view["summary"]["runs"], 3);
+    assert_eq!(view["run_ids"].as_array().unwrap().len(), 3);
+    let report = view["report"].as_str().unwrap();
+    assert!(report.contains("3 runs"), "{report}");
+    assert!(report.contains("Confidence note"), "{report}");
+    let shares: Vec<f64> = view["summary"]["outcomes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| o["share"].as_f64().unwrap())
+        .collect();
+    assert!((shares.iter().sum::<f64>() - 1.0).abs() < 0.001);
+    for share in &shares {
+        assert!((0.0..=1.0).contains(share));
+    }
+    for outcome in view["summary"]["outcomes"].as_array().unwrap() {
+        let share = outcome["share"].as_f64().unwrap();
+        assert!(outcome["low"].as_f64().unwrap() <= share);
+        assert!(share <= outcome["high"].as_f64().unwrap());
+    }
+
+    let (status, body) = call("GET", &format!("{base}/api/runs"), None, false);
+    assert_eq!(status, 200);
+    let list: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(list["runs"].as_array().unwrap().len(), 3);
 }
 
 #[test]

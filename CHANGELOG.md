@@ -55,6 +55,10 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 
 - Counterfactual fork: `Intervention` injects one external event as a synthetic feed post at round K (source label, high visibility, no stance, no social pull). `simulate_with_interventions` replays the same scenario and seed; `compare_fork` and `render_fork_markdown` show round-by-round gaps, the largest gap, agents that moved most, and outcome changes; CLI `manyglass fork <run-id> --at-round K --event TEXT [--source NAME] [--report FILE]` saves the fork run. Single-run reports list injected events.
 
+### Added
+
+- Chat with any agent: `chat` module (`resolve_agent`, `build_chat_prompt`, `chat_with_agent`, `ChatMessage`) answers as one agent from the stored run (persona, view, own posts and actions, injected events; says it is a simulation, not a real person; must say when it does not know; plain-text reply, think blocks stripped, 600-char cap). CLI `manyglass chat <run-id> [--agent NAME|INDEX] [--message TEXT]` (one-shot or REPL). Server `POST /api/runs/{id}/chat` `{agent, message, history?, backend?, provider?, model?}`. Web UI: 'Ask an agent' box under live and saved reports.
+
 ### Changed
 
 - Multi-run summary: each outcome share now has a 95% Wilson interval (`low`, `high`); `MultiRunSummary` includes up to 5 representative quotes (`RunQuote`) from the runs; the multi-run report shows the range column, a quotes section, and a confidence note; CLI `--runs` prints the ranges.

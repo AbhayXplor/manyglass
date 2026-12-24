@@ -34,7 +34,7 @@ Milestones are intentionally small. Each one ends with working software, tests, 
 - [x] Report with quotes, probabilities, and confidence note
 - [x] Outcome distribution and multi-run reports in the web UI
 - [x] Counterfactual fork: inject an event, compare timelines
-- [ ] Chat with any agent
+- [x] Chat with any agent
 
 ## M4 — Scoring page
 - [ ] Import dated events with known outcomes

@@ -153,3 +153,12 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .report code { background: var(--code-bg); padding: 1px 5px; border-radius: 5px; font-size: 12.5px; }
 .report table { margin: 8px 0 14px; }
 .report th, .report td { padding: 5px 8px; }
+
+.feed-item { border-top: 1px solid var(--line); padding: 8px 0; font-size: 13.5px; }
+.feed-meta { color: var(--muted); font-size: 12.5px; margin-bottom: 2px; }
+.agent-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-top: 8px; }
+.agent-card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; }
+.agent-card .stance { font-variant-numeric: tabular-nums; margin: 2px 0; }
+.up { color: var(--ok); }
+.down { color: var(--error); }
+.flat { color: var(--muted); }

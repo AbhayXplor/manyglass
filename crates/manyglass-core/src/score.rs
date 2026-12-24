@@ -536,7 +536,7 @@ pub struct EventScore {
     pub crowd_brier: f32,
     /// Crowd log loss.
     pub crowd_log_loss: f32,
-    /// Crowd runs used (1 for poll mode).
+    /// Crowd runs used (simulation seeds or repeated poll averages).
     pub crowd_runs: u32,
     /// Agent forecast replies that could not be parsed (poll mode).
     #[serde(default)]
@@ -590,7 +590,7 @@ pub struct ScoreSummary {
     /// Total agent forecast replies that could not be parsed (poll mode).
     #[serde(default)]
     pub crowd_fallbacks: u32,
-    /// Seeds per event.
+    /// Runs per event (seeds in simulation, repeats in poll mode).
     pub runs: u32,
     /// Round override, if any.
     pub rounds: Option<u32>,
@@ -990,7 +990,7 @@ pub fn score_events_with_mode(
         // Crowd: either run the feed simulation over seeds, or ask each agent
         // once for an independent probability forecast.
         let before = crowd.usage();
-        let (crowd_probs, crowd_fallbacks) = match mode {
+        let (crowd_probs, crowd_fallbacks): (Vec<f32>, u32) = match mode {
             CrowdMode::Simulation => {
                 let mut prob_sum = vec![0.0_f32; n];
                 for offset in 0..runs {
@@ -1008,8 +1008,19 @@ pub fn score_events_with_mode(
                 )
             }
             CrowdMode::Poll => {
-                let poll = poll_forecast(event, &crowd)?;
-                (poll.probs, poll.fallbacks)
+                let mut prob_sum = vec![0.0_f32; n];
+                let mut fallbacks = 0u32;
+                for _ in 0..runs {
+                    let poll = poll_forecast(event, &crowd)?;
+                    for (slot, p) in prob_sum.iter_mut().zip(poll.probs) {
+                        *slot += p;
+                    }
+                    fallbacks += poll.fallbacks;
+                }
+                (
+                    prob_sum.into_iter().map(|p| p / runs as f32).collect(),
+                    fallbacks,
+                )
             }
         };
         let crowd_usage = Usage::since(&before, &crowd.usage());
@@ -1047,7 +1058,7 @@ pub fn score_events_with_mode(
             crowd_correct: crowd_top == Some(outcome_index),
             crowd_brier,
             crowd_log_loss: log_loss(&crowd_probs, outcome_index),
-            crowd_runs: if mode == CrowdMode::Poll { 1 } else { runs },
+            crowd_runs: runs,
             crowd_fallbacks,
             big_top: big_top.map(|i| options[i].clone()),
             big_correct: big_top == Some(outcome_index),
@@ -1184,7 +1195,7 @@ pub fn render_score_markdown(summary: &ScoreSummary) -> String {
     let mut out = String::new();
     out.push_str(&format!("# Manyglass score: {}\n\n", summary.name));
     out.push_str(&format!(
-        "- Crowd model: {} | Seeds per event: {} | Rounds: {}\n",
+        "- Crowd model: {} | Runs per event: {} | Rounds: {}\n",
         summary.model,
         summary.runs,
         summary
@@ -1197,7 +1208,7 @@ pub fn render_score_markdown(summary: &ScoreSummary) -> String {
             out.push_str("- Crowd mode: feed simulation. Probabilities come from each run's final mean view mapped onto the option anchors (0 = first option, 100 = last option), averaged over seeds.\n");
         }
         CrowdMode::Poll => {
-            out.push_str(&format!("- Crowd mode: independent agent forecast poll (one prompt per agent; two options use one 0-100 number for the first option, more options use a probability list; clipped log-odds mean). Parse fallbacks: {}.\n", summary.crowd_fallbacks));
+            out.push_str(&format!("- Crowd mode: independent agent forecast poll (one prompt per agent per run, averaged over runs; two options use one 0-100 number for the first option, more options use a probability list; clipped log-odds mean). Parse fallbacks: {}.\n", summary.crowd_fallbacks));
         }
     }
     out.push_str(&format!("- Events: {}\n", summary.event_count));
@@ -1214,10 +1225,10 @@ pub fn render_score_markdown(summary: &ScoreSummary) -> String {
     let cost_per_event = |cost: Option<f32>| cost.map(|c| c / total as f32);
 
     out.push_str("## Headline (means over events)\n\n");
-    let seed_word = if summary.runs == 1 { "seed" } else { "seeds" };
+    let run_word = if summary.runs == 1 { "run" } else { "runs" };
     out.push_str(&format!(
         "| Metric | Crowd ({} {}) | Single big agent | Base rate |\n|---|---:|---:|---:|\n",
-        summary.runs, seed_word
+        summary.runs, run_word
     ));
     out.push_str(&format!(
         "| Brier score (lower is better) | {:.3} | {:.3} | {:.3} |\n",

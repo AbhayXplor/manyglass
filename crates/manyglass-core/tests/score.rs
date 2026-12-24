@@ -591,6 +591,86 @@ fn clean_2026_event_set_is_valid_and_balanced() {
 }
 
 #[test]
+fn track_a_30_event_set_is_valid_and_balanced() {
+    let text = include_str!("../../../examples/events-30.json");
+    let set: EventSet = serde_json::from_str(text).unwrap();
+    set.validate().unwrap();
+    assert_eq!(set.events.len(), 30, "thirty Track A events");
+
+    let mut ids: Vec<&str> = Vec::new();
+    let mut first_option = 0;
+    let mut last_option = 0;
+    let mut last_stance_winners = 0;
+    for event in &set.events {
+        assert!(
+            !ids.contains(&event.id.as_str()),
+            "duplicate id {}",
+            event.id
+        );
+        ids.push(&event.id);
+        assert_eq!(event.date.len(), 10, "{} date is YYYY-MM-DD", event.id);
+        assert!(event.base_rates.is_some(), "{} has base rates", event.id);
+        let rates = event.base_rates.as_ref().unwrap();
+        assert_eq!(rates.len(), 2, "{} has two base rates", event.id);
+        assert!(
+            rates.iter().all(|r| *r >= 0.0),
+            "{} rates non-negative",
+            event.id
+        );
+        assert!(
+            rates.iter().sum::<f32>() > 0.0,
+            "{} rates positive",
+            event.id
+        );
+        assert_eq!(
+            event.scenario.options.len(),
+            2,
+            "{} uses two options so the view scale is direct",
+            event.id
+        );
+        let outcome_idx = event
+            .scenario
+            .options
+            .iter()
+            .position(|o| o == &event.outcome)
+            .unwrap();
+        if outcome_idx == 0 {
+            first_option += 1;
+        } else {
+            last_option += 1;
+            last_stance_winners += 1;
+        }
+        let mean = event.scenario.agents.iter().map(|a| a.stance).sum::<f32>()
+            / event.scenario.agents.len() as f32;
+        assert!(
+            (45.0..=55.0).contains(&mean),
+            "{} starting mean {mean:.1} should be near 50",
+            event.id
+        );
+        assert!(event.scenario.agents.len() >= 6);
+        assert!(!event.scenario.seed_text.trim().is_empty());
+        assert!(!event.base_rate_note.trim().is_empty());
+    }
+    assert!(
+        first_option >= 10 && last_option >= 10,
+        "winners on both sides of the scale: {first_option}/{last_option}"
+    );
+    assert!(last_stance_winners >= 10);
+    for id in [
+        "wc-2026-final",
+        "va-redistrict-2026",
+        "thailand-referendum-2026",
+        "brazil-runoff-2026",
+        "us-house-2026",
+        "us-senate-2026",
+        "scotland-2026",
+        "nz-election-2026",
+    ] {
+        assert!(ids.contains(&id), "{id} kept from the 2026 set");
+    }
+}
+
+#[test]
 fn pool_log_odds_combines_forecasts_and_handles_empty() {
     let high = vec![0.9, 0.1];
     let low = vec![0.1, 0.9];

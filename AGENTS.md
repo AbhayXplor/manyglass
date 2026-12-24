@@ -29,4 +29,6 @@ Manyglass is a small, local-first scenario sandbox: many small agents (0.5–1B 
 
 ## Current state
 
-See [docs/ROADMAP.md](docs/ROADMAP.md). Foundation is done. Next: M1, the Rust core engine.
+V1 base plan (M0–M4) is implemented: Rust engine with browser WebGPU worker and BYOK providers, multi-seed run reports with Wilson ranges and quotes, counterfactual fork (CLI), chat with any agent (CLI/API/UI), and scoring on dated events (CLI plus Scoring tab and `POST /api/scores`). See [docs/ROADMAP.md](docs/ROADMAP.md), real-model checks and limits in [docs/research/v1-live-checks.md](docs/research/v1-live-checks.md), and design records in `docs/decisions/`.
+
+Keep the repository private unless the owner asks to make it public.

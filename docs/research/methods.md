@@ -61,7 +61,33 @@ DYOR notes:
 - QLoRA fine-tuning of a tiny model is plausible for better text, but it is a training project, not a runtime fix. Not done.
 - Damped model deltas (`MODEL_DELTA_SCALE = 0.5`) and `SelfConsistent<M>` (`run --samples N`) were added in PR #26 and PR #28. Real-model before/after numbers are still open.
 
-Still open: real-model re-measure of damped deltas and self-consistency; browser 1B check on a stronger GPU; scoring against real events with baselines (M4).
+Still open: real-model re-measure of damped deltas and self-consistency; browser 1B check on a stronger GPU; a real-model scoring run with enough seeds and events to say something about accuracy.
+
+## Many runs, fork, chat, and scoring (M3–M4 design review)
+
+We compared methods from forecasting and evaluation practice before building M3 and M4:
+
+| Question | Options compared | Choice in Manyglass | Why |
+|---|---|---|---|
+| Interval for a share from N seeds | Normal (Wald) interval vs Wilson score interval | Wilson 95% interval (`wilson_share_interval`) | With 3–10 seeds and shares near 0% or 100%, the normal interval goes outside 0..1 or collapses to zero width. Wilson stays inside and gives non-zero width at 0/10 and 10/10. |
+| Score for ordered outcome options | Brier (multiclass sum) vs log loss vs ranking | Multiclass Brier `sum((p-y)^2)` plus log loss with a 0.001 floor | Brier is bounded (0 to 2), easy to read, and used widely in forecasting benchmarks. Log loss punishes confident wrong answers harder; the floor keeps 0% predictions finite. Both are reported, plus top-choice accuracy. |
+| Skill vs baseline | Raw score only vs skill score | Brier skill score `1 - Brier / Brier_base` | A raw Brier score means little without a reference. The base rate is a fixed pre-event reference (polls, odds, or uniform). Skill is positive when the model beats it. |
+| Probability calibration | ECE alone vs reliability table | 5 equal-width bins pooled over events and options, with ECE shown next to them | ECE hides where the miscalibration is and is noisy with few predictions. The table shows bin counts; the report warns that bins are coarse with few events. |
+| Big-model baseline | Compare crowd with published numbers vs same-question prompt | One plain prompt per event on the same event set, lenient JSON probability parser, uniform fallback flagged | Paired comparison on the same questions removes question difficulty as a confound. The fallback flag prevents a parse failure from silently looking like a real 50/50 forecast. |
+| Independence of seeds | Treat N seeds as N independent events | Report every metric per event and say that seeds are not independent events | Seeds vary model sampling and agent order only. They do not add new information about the world, so confidence should come from more events. |
+| Fork comparison | Re-run with a new random seed vs matched seed with one injected event | Matched seed, one synthetic event at round K, compare timelines and agent shifts | Same seed makes rounds before K identical by construction, so the gap after K is attributable to the event plus sampling noise. One baseline/fork pair is still one sample. |
+| Chat grounding | Let the agent speak freely with the full feed vs only its own trace | Persona, view, own posts and actions, injected events, chat history; explicit "this is a simulation, not a real person" and "say you do not know" | Post-hoc agents answer better when grounded in their own record. Excluding other agents' posts limits invention and keeps answers checkable against the stored run. |
+| Cost and time | Ignore cost vs count calls/tokens/time | CountingModel per side (crowd vs big agent), approximate tokens as chars/4, optional USD prices | The trade-off between N small-model calls and 1 big-model call is the point of the project; the report shows calls, time, and cost per event. |
+
+Known limits of the M3–M4 design:
+
+- The crowd's "probability" is the share of seeds that land in each outcome bucket. It is a frequency, not a calibrated belief, and the mapping from mean view to outcome bucket is a simple ordered rule.
+- Bins and ECE pooled over 4 events and 2 options are tiny samples (8 points). Treat the calibration table as a debugging aid, not proof.
+- The base rates in `examples/events.json` are rough pre-event references written by hand, not a systematic forecast dataset.
+- With one seed per event, the crowd forecast is 0% or 100% on every option. Use several seeds before reading scores.
+- SmolLM2-360M answers chat and probability prompts poorly (see `v1-live-checks.md`); use a stronger model for chat and the big-agent baseline.
+
+References for this section: Brier (1950), *Verification of forecasts expressed in terms of probability*, Monthly Weather Review; Wilson (1927), *Probable inference, the law of succession, and statistical inference*, JASA; Murphy (1988), *Skill scores based on the mean square error and their relationships to the correlation coefficient*; Guo et al. (2017), *On calibration of modern neural networks* (linked above).
 
 ## What to measure
 

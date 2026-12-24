@@ -311,6 +311,10 @@ fn score_events_end_to_end_with_fake_models() {
     let report = render_score_markdown(&summary);
     assert!(report.contains("# Manyglass score: Test set"), "{report}");
     assert!(
+        report.contains("| Metric | Crowd (2 seeds) | Single big agent | Base rate |"),
+        "{report}"
+    );
+    assert!(
         report.contains("| Brier score (lower is better) | 1.000 | 1.280 | 0.500 |"),
         "{report}"
     );
@@ -354,6 +358,10 @@ fn unparsable_big_reply_falls_back_to_uniform_and_is_flagged() {
     assert_eq!(summary.crowd_cost_usd, None);
     assert_eq!(summary.big_cost_usd, None);
     let report = render_score_markdown(&summary);
+    assert!(
+        report.contains("| Metric | Crowd (1 seed) | Single big agent | Base rate |"),
+        "{report}"
+    );
     assert!(report.contains("(parse fallback)"), "{report}");
     assert!(
         report.contains("| Est. cost total (USD) | n/a | n/a | - |"),

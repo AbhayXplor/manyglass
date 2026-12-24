@@ -616,6 +616,10 @@ fn scores_endpoint_returns_404_until_a_score_file_exists_then_serves_it() {
     let (status, body) = call("GET", &format!("{base}/api/scores"), None, false);
     assert_eq!(status, 404, "{body}");
     assert!(body.contains("no scores yet"), "{body}");
+    assert!(
+        !body.contains("run not found"),
+        "clean hint without the run prefix: {body}"
+    );
 
     let file = json!({
         "markdown": "# Manyglass score: test\n\n| Brier score | 0.250 |",

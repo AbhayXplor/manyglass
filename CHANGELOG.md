@@ -62,6 +62,7 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 ### Added
 
 - Scoring against real events: `score` module (`EventSet`, `EventCase`, `score_events`, `render_score_markdown`, `CountingModel`, `ScoreFile`). Crowd outcome shares over seeds, a single big-agent forecast per event (lenient JSON probability parsing, uniform fallback flagged), and a base-rate baseline. Metrics: multiclass Brier score, log loss with a 0.001 floor, top-choice accuracy, pooled reliability bins with ECE, Brier skill vs base rate, calls, approximate tokens, elapsed time, and optional USD cost (`--price-in`, `--price-out`). CLI `manyglass score --events FILE --backend ... --runs N [--rounds N]` writes `data/scores.json` and `data/scores.md`; `GET /api/scores`; web UI Scoring tab. `examples/events.json` with four dated events (Brexit 2016, UK election 2024, World Cup 2022 final, Champions League 2023 final).
+- Web UI scoring: the Scoring tab has Seeds per event, Rounds (optional), and a 'Score sample events now' button that runs scoring with the backend selected in the Run tab on the bundled sample events; `POST /api/scores` runs scoring with the shared model builder (events optional, default bundled; runs default 1), saves `data/scores.json` and `data/scores.md`, and returns the report. Core `example_event_set()` / `EXAMPLE_EVENTS_JSON` bundle the sample events in the binary.
 
 ### Changed
 
@@ -69,9 +70,14 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 - Self-consistency wrapper `SelfConsistent<M>`: samples a request N times, keeps the majority action (first sample on a tie) with the median delta, and takes text/target/reason from the median sample. CLI flag `run --samples N` (1 to 10, default 1); cost scales with N.
 - Model-chosen view changes are damped by `MODEL_DELTA_SCALE` (0.5): one action moves an agent by at most +/-7.5 from the model delta, before the social pull.
 
+### Fixed
+
+- Web UI chat box sent a 0-based agent index while the chat API reads numbers as 1-based, so every question failed with "agent number 0 is outside 1..=3". It now sends the 1-based number (found in the live browser check with SmolLM2).
+
 ### Docs
 
 - Research notes updated with the JSON-schema browser live check (SmolLM2-360M before/after, Llama-1B stall on the integrated GPU), a DYOR note on the Gemini suggestion, and the damped-delta / self-consistency tuning additions.
+- V1 close-out: README and AGENTS current state updated; M3–M4 design review added to `docs/research/methods.md`; `docs/decisions/0005-m3-m4-scoring-fork-chat.md`; real browser checks recorded in `docs/research/v1-live-checks.md`.
 
 <!--
 Add entries under Unreleased as you work:

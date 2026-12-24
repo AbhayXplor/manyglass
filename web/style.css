@@ -162,3 +162,10 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .up { color: var(--ok); }
 .down { color: var(--error); }
 .flat { color: var(--muted); }
+
+.chat-box { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 4px; }
+.chat-log { max-height: 300px; overflow-y: auto; margin: 8px 0; display: flex; flex-direction: column; gap: 6px; }
+.chat-log:empty { display: none; }
+.chat-line { border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font-size: 13.5px; white-space: pre-wrap; }
+.chat-user { background: var(--code-bg); }
+.chat-input { min-width: 220px; flex: 1 1 320px; }

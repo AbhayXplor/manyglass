@@ -7,6 +7,7 @@
 //!
 //! The engine is deterministic for a given seed and model outputs.
 
+pub mod chat;
 pub mod engine;
 pub mod error;
 pub mod fork;
@@ -22,6 +23,10 @@ pub mod summary;
 pub mod types;
 pub mod worker_pool;
 
+pub use chat::{
+    build_chat_prompt, chat_with_agent, resolve_agent, ChatMessage, HISTORY_CHAR_LIMIT,
+    HISTORY_LIMIT, REPLY_CHAR_LIMIT,
+};
 pub use engine::{simulate, simulate_with_interventions, simulate_with_progress};
 pub use error::{Error, Result};
 pub use fork::{

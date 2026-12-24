@@ -13,9 +13,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tiny_http::{Header, Method, Request, Response, Server};
 
+use crate::chat::{self, ChatMessage};
 use crate::engine::simulate_with_progress;
 use crate::error::{Error, Result};
 use crate::inference::Model;
+use crate::prompt::truncate_chars;
 use crate::providers::{self, CloudModel};
 use crate::report::{render_markdown, render_multi_markdown};
 use crate::scenario::Scenario;
@@ -195,6 +197,7 @@ fn handle(state: &Arc<AppState>, mut request: Request) {
         (Method::Get, ["api", "runs"]) => list_runs(state),
         (Method::Post, ["api", "runs"]) => start_run(state, &body),
         (Method::Get, ["api", "runs", id]) => get_run(state, id),
+        (Method::Post, ["api", "runs", id, "chat"]) => chat_with_run(state, id, &body),
         (Method::Delete, ["api", "runs", id]) => delete_run(state, id),
         (Method::Get, ["api", "worker", "next"]) => Ok(worker_next(state, query)),
         (Method::Post, ["api", "worker", "result"]) => worker_result(state, &body),
@@ -270,6 +273,35 @@ fn default_backend() -> String {
     "browser".to_string()
 }
 
+fn build_model(
+    state: &Arc<AppState>,
+    backend: &str,
+    provider: Option<&str>,
+    model: Option<&str>,
+) -> Result<Box<dyn Model>> {
+    match backend {
+        "browser" => Ok(Box::new(state.pool.clone())),
+        "provider" => {
+            let provider_id =
+                provider.ok_or_else(|| Error::Invalid("provider is required".into()))?;
+            let preset = providers::preset(provider_id)
+                .ok_or_else(|| Error::Invalid(format!("unknown provider: {provider_id}")))?;
+            let model_name = model
+                .map(str::trim)
+                .filter(|m| !m.is_empty())
+                .ok_or_else(|| Error::Invalid("model is required".into()))?;
+            let key = providers::load_key(&state.data_dir, preset.id)?.ok_or_else(|| {
+                Error::Invalid(format!(
+                    "no API key stored for {}. Add one in the providers panel or run `manyglass connect {}`.",
+                    preset.name, preset.id
+                ))
+            })?;
+            Ok(Box::new(CloudModel::new(preset, key, model_name)))
+        }
+        other => Err(Error::Invalid(format!("unknown backend: {other}"))),
+    }
+}
+
 fn start_run(state: &Arc<AppState>, body: &str) -> std::result::Result<(u16, Value), Error> {
     let request: CreateRunRequest =
         serde_json::from_str(body).map_err(|e| Error::Invalid(format!("bad request JSON: {e}")))?;
@@ -284,31 +316,12 @@ fn start_run(state: &Arc<AppState>, body: &str) -> std::result::Result<(u16, Val
     let scenario_rounds = scenario.effective_rounds(rounds);
     let total_rounds = scenario_rounds.saturating_mul(runs);
 
-    let model: Box<dyn Model> = match request.backend.as_str() {
-        "browser" => Box::new(state.pool.clone()),
-        "provider" => {
-            let provider_id = request
-                .provider
-                .as_deref()
-                .ok_or_else(|| Error::Invalid("provider is required".into()))?;
-            let preset = providers::preset(provider_id)
-                .ok_or_else(|| Error::Invalid(format!("unknown provider: {provider_id}")))?;
-            let model_name = request
-                .model
-                .as_deref()
-                .map(str::trim)
-                .filter(|m| !m.is_empty())
-                .ok_or_else(|| Error::Invalid("model is required".into()))?;
-            let key = providers::load_key(&state.data_dir, preset.id)?.ok_or_else(|| {
-                Error::Invalid(format!(
-                    "no API key stored for {}. Add one in the providers panel or run `manyglass connect {}`.",
-                    preset.name, preset.id
-                ))
-            })?;
-            Box::new(CloudModel::new(preset, key, model_name))
-        }
-        other => return Err(Error::Invalid(format!("unknown backend: {other}"))),
-    };
+    let model: Box<dyn Model> = build_model(
+        state,
+        &request.backend,
+        request.provider.as_deref(),
+        request.model.as_deref(),
+    )?;
 
     let id = new_run_id(seed);
     state.jobs.lock().unwrap().insert(
@@ -496,6 +509,79 @@ fn get_run(state: &Arc<AppState>, id: &str) -> std::result::Result<(u16, Value),
         Err(Error::NotFound(_)) => Err(Error::NotFound(id.to_string())),
         Err(err) => Err(err),
     }
+}
+
+/// Request body for `POST /api/runs/{id}/chat`.
+#[derive(Deserialize)]
+struct ChatRequest {
+    /// Agent name, name part, or 1-based number (string or JSON number).
+    #[serde(default)]
+    agent: Value,
+    #[serde(default)]
+    message: String,
+    #[serde(default)]
+    history: Vec<ChatMessage>,
+    #[serde(default)]
+    backend: Option<String>,
+    #[serde(default)]
+    provider: Option<String>,
+    #[serde(default)]
+    model: Option<String>,
+}
+
+fn chat_with_run(
+    state: &Arc<AppState>,
+    id: &str,
+    body: &str,
+) -> std::result::Result<(u16, Value), Error> {
+    let request: ChatRequest =
+        serde_json::from_str(body).map_err(|e| Error::Invalid(format!("bad request JSON: {e}")))?;
+    let agent_needle = match &request.agent {
+        Value::String(text) => text.trim().to_string(),
+        Value::Number(number) => number.to_string(),
+        _ => String::new(),
+    };
+    if agent_needle.is_empty() {
+        return Err(Error::Invalid(
+            "agent is required (name or 1-based number)".into(),
+        ));
+    }
+    if request.message.trim().is_empty() {
+        return Err(Error::Invalid("message is required".into()));
+    }
+    let run = state.store.lock().unwrap().load_run(id)?;
+    let agent_index = chat::resolve_agent(&run, &agent_needle)?;
+    let history: Vec<ChatMessage> = request
+        .history
+        .iter()
+        .rev()
+        .take(chat::HISTORY_LIMIT)
+        .rev()
+        .map(|message| ChatMessage {
+            role: if message.role == "assistant" {
+                "assistant".to_string()
+            } else {
+                "user".to_string()
+            },
+            content: truncate_chars(message.content.trim(), chat::HISTORY_CHAR_LIMIT),
+        })
+        .collect();
+    let backend = request.backend.as_deref().unwrap_or("browser");
+    let model = build_model(
+        state,
+        backend,
+        request.provider.as_deref(),
+        request.model.as_deref(),
+    )?;
+    let reply = chat::chat_with_agent(
+        &run,
+        agent_index,
+        &history,
+        &request.message,
+        model.as_ref(),
+    )?;
+    let name = run.result.agents[agent_index].name.clone();
+    Ok((200, json!({ "agent": name, "reply": reply })))
 }
 
 fn delete_run(state: &Arc<AppState>, id: &str) -> std::result::Result<(u16, Value), Error> {

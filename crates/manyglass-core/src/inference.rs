@@ -122,6 +122,13 @@ impl Model for ScriptedModel {
     }
 
     fn complete(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
+        // Chat mode asks for plain text, not a JSON action.
+        if request.json_schema.is_none() && request.system.contains("crowd simulation") {
+            return Ok(CompletionResponse {
+                text: "I only know what happened in this simulation, and I answered from my notes."
+                    .into(),
+            });
+        }
         let own = parse_own_view(&request.prompt);
         let feed = parse_feed_lines(&request.prompt);
         let mut rng = Rng::new(fnv1a(request.prompt.as_bytes()));

@@ -29,6 +29,9 @@ pub struct InferJob {
     pub max_tokens: u32,
     /// Sampling temperature.
     pub temperature: f32,
+    /// Optional JSON Schema for grammar-constrained output.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub json_schema: Option<String>,
 }
 
 struct Inner {
@@ -123,6 +126,7 @@ impl Model for BrowserPool {
             prompt: request.prompt.clone(),
             max_tokens: request.max_tokens,
             temperature: request.temperature,
+            json_schema: request.json_schema.clone(),
         };
         self.inner.queue.lock().unwrap().push_back(job);
         self.inner.waiter.notify_all();
@@ -154,6 +158,7 @@ mod tests {
             prompt: text.into(),
             max_tokens: 50,
             temperature: 0.5,
+            json_schema: None,
         }
     }
 
@@ -199,6 +204,33 @@ mod tests {
         let err = pool.complete(&request("boom")).unwrap_err();
         assert!(err.to_string().contains("WebGPU device lost"), "{err}");
         worker.join().unwrap();
+    }
+
+    #[test]
+    fn jobs_carry_the_json_schema() {
+        let pool = BrowserPool::with_timeout("test-pool", Duration::from_secs(5));
+        let worker_pool = pool.clone();
+        let worker = std::thread::spawn(move || {
+            let job = worker_pool.next_job(Duration::from_secs(2)).unwrap();
+            assert_eq!(job.json_schema.as_deref(), Some("{\"type\":\"object\"}"));
+            worker_pool.submit_result(job.id, Ok("done".into()));
+        });
+        let mut req = request("schema");
+        req.json_schema = Some("{\"type\":\"object\"}".into());
+        pool.complete(&req).unwrap();
+        worker.join().unwrap();
+
+        // Jobs without a schema leave the field out of the JSON.
+        let plain = InferJob {
+            id: 1,
+            system: "s".into(),
+            prompt: "p".into(),
+            max_tokens: 10,
+            temperature: 0.1,
+            json_schema: None,
+        };
+        let encoded = serde_json::to_value(&plain).unwrap();
+        assert!(encoded.get("json_schema").is_none());
     }
 
     #[test]

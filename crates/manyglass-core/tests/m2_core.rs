@@ -99,6 +99,7 @@ fn engine_runs_end_to_end_on_the_browser_pool() {
                 prompt: job.prompt.clone(),
                 max_tokens: job.max_tokens,
                 temperature: job.temperature,
+                json_schema: job.json_schema.clone(),
             };
             let reply = scripted.complete(&request).unwrap().text;
             worker_pool.submit_result(job.id, Ok(reply));

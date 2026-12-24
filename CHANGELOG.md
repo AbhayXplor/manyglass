@@ -38,6 +38,8 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 - `examples/manyglass-review.json` (Manyglass project review scenario) and `scripts/analyze_run.py` (run quality readout).
 - Empty-feed handling: the prompt tells agents to post or ignore when the feed is empty; a target action with real text on an empty feed becomes a post; template placeholders (`max 15 words`, etc.) are never used as content.
 - Web UI: SmolLM2-360M marked as weak JSON with a tip to pick 1B or larger; browser WebGPU live check results added to the research notes.
+- Browser worker: JSON-schema constrained decoding (WebLLM `response_format` with the action schema), so replies are always valid JSON with the right field types; falls back to a plain prompt if a model cannot compile the grammar.
+- Prompt: removed the JSON template placeholders (`max 15 words`, `max 12 words`) that small models echoed; the keys and limits are now described in words.
 
 <!--
 Add entries under Unreleased as you work:

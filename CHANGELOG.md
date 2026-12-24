@@ -51,6 +51,10 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 
 - Web UI multi-run: a Runs (seeds) field (1 to 20) sends `runs` to `POST /api/runs`; the server runs seeds in order, saves each run, reports combined progress, and returns the multi-run summary and report; the UI shows an outcome share table with 95% ranges and the multi-run report.
 
+### Added
+
+- Counterfactual fork: `Intervention` injects one external event as a synthetic feed post at round K (source label, high visibility, no stance, no social pull). `simulate_with_interventions` replays the same scenario and seed; `compare_fork` and `render_fork_markdown` show round-by-round gaps, the largest gap, agents that moved most, and outcome changes; CLI `manyglass fork <run-id> --at-round K --event TEXT [--source NAME] [--report FILE]` saves the fork run. Single-run reports list injected events.
+
 ### Changed
 
 - Multi-run summary: each outcome share now has a 95% Wilson interval (`low`, `high`); `MultiRunSummary` includes up to 5 representative quotes (`RunQuote`) from the runs; the multi-run report shows the range column, a quotes section, and a confidence note; CLI `--runs` prints the ranges.

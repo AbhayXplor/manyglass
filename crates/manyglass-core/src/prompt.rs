@@ -66,19 +66,23 @@ pub fn truncate_chars(text: &str, max: usize) -> String {
 /// Score one feed candidate for a reader. Higher is better.
 fn feed_score(post: &Post, agents: &[Agent], reader: usize, newest_id: u64) -> f32 {
     let me = &agents[reader];
+    let popularity = 0.6 * (1.0 + post.likes as f32).ln();
+    let recency = if newest_id > 0 {
+        0.3 * post.id as f32 / newest_id as f32
+    } else {
+        0.0
+    };
+    if post.source.is_some() {
+        // Injected events are shown to everyone, like a followed news account.
+        return 2.0 + popularity + 0.4 + recency;
+    }
     let author = &agents[post.agent];
     let follow = if me.follows.contains(&post.agent) {
         2.0
     } else {
         0.0
     };
-    let popularity = 0.6 * (1.0 + post.likes as f32).ln();
     let similarity = 0.8 * (1.0 - (me.stance - author.stance).abs() / 100.0);
-    let recency = if newest_id > 0 {
-        0.3 * post.id as f32 / newest_id as f32
-    } else {
-        0.0
-    };
     follow + popularity + similarity + recency
 }
 
@@ -92,11 +96,12 @@ pub fn select_feed(posts: &[Post], agents: &[Agent], agent: usize) -> Vec<usize>
     let start = posts.len().saturating_sub(24);
     let newest_id = posts.last().map(|p| p.id).unwrap_or(0);
     let follows = &agents[agent].follows;
+    let is_outside = |post: &Post| post.source.is_some() || !follows.contains(&post.agent);
     let mut candidates: Vec<(f32, usize)> = posts
         .iter()
         .enumerate()
         .skip(start)
-        .filter(|(_, p)| p.agent != agent)
+        .filter(|(_, p)| p.source.is_some() || p.agent != agent)
         .map(|(i, p)| (feed_score(p, agents, agent, newest_id), i))
         .collect();
     if candidates.is_empty() {
@@ -109,11 +114,11 @@ pub fn select_feed(posts: &[Post], agents: &[Agent], agent: usize) -> Vec<usize>
     });
 
     let mut chosen: Vec<usize> = candidates.iter().take(FEED_LIMIT).map(|c| c.1).collect();
-    let has_outside = chosen.iter().any(|&i| !follows.contains(&posts[i].agent));
+    let has_outside = chosen.iter().any(|&i| is_outside(&posts[i]));
     if !has_outside {
         if let Some((_, idx)) = candidates
             .iter()
-            .find(|c| !follows.contains(&posts[c.1].agent) && !chosen.contains(&c.1))
+            .find(|c| is_outside(&posts[c.1]) && !chosen.contains(&c.1))
         {
             if let Some(last) = chosen.last_mut() {
                 *last = *idx;
@@ -147,6 +152,15 @@ pub fn build_prompt(
         );
     } else {
         for post in feed {
+            if let Some(source) = &post.source {
+                feed_text.push_str(&format!(
+                    "[#{}] {} (event): {}\n",
+                    post.id,
+                    source,
+                    truncate_chars(&post.text, 120)
+                ));
+                continue;
+            }
             let author = &agents[post.agent];
             feed_text.push_str(&format!(
                 "[#{}] {} (view {:.0}): {}\n",
@@ -427,6 +441,7 @@ mod tests {
             parent: None,
             text: format!("post {id}"),
             likes,
+            source: None,
         }
     }
 

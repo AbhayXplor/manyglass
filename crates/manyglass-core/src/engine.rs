@@ -1,6 +1,7 @@
 //! The deterministic round loop.
 
 use crate::error::{Error, Result};
+use crate::fork::Intervention;
 use crate::inference::Model;
 use crate::prompt::{build_prompt, parse_action, select_feed};
 use crate::rng::Rng;
@@ -132,7 +133,7 @@ pub fn simulate(
     model: &dyn Model,
 ) -> Result<RunResult> {
     let mut noop = |_event: ProgressEvent| {};
-    simulate_with_progress(scenario, seed, rounds_override, model, &mut noop)
+    simulate_with_interventions(scenario, seed, rounds_override, model, &[], &mut noop)
 }
 
 /// Run one simulation and report progress after every round.
@@ -143,6 +144,21 @@ pub fn simulate_with_progress(
     model: &dyn Model,
     on_progress: &mut dyn FnMut(ProgressEvent),
 ) -> Result<RunResult> {
+    simulate_with_interventions(scenario, seed, rounds_override, model, &[], on_progress)
+}
+
+/// Run one simulation with external events injected at chosen rounds.
+///
+/// Each intervention adds a synthetic feed post at the start of its round,
+/// before any agent acts. The run is deterministic for a given seed and model.
+pub fn simulate_with_interventions(
+    scenario: &Scenario,
+    seed: u64,
+    rounds_override: Option<u32>,
+    model: &dyn Model,
+    interventions: &[Intervention],
+    on_progress: &mut dyn FnMut(ProgressEvent),
+) -> Result<RunResult> {
     scenario.validate()?;
     let rounds = scenario.effective_rounds(rounds_override);
     if rounds == 0 {
@@ -150,6 +166,17 @@ pub fn simulate_with_progress(
     }
     if rounds > 200 {
         return Err(Error::Invalid("rounds must be 200 or fewer".into()));
+    }
+    for intervention in interventions {
+        if intervention.text.trim().is_empty() {
+            return Err(Error::Invalid("intervention event text is empty".into()));
+        }
+        if intervention.round == 0 || intervention.round > rounds {
+            return Err(Error::Invalid(format!(
+                "intervention round {} is outside 1..={rounds}",
+                intervention.round
+            )));
+        }
     }
 
     let mut rng = Rng::new(seed);
@@ -186,6 +213,19 @@ pub fn simulate_with_progress(
         rng.shuffle(&mut order);
 
         let mut round_actions = 0usize;
+        for event in interventions.iter().filter(|e| e.round == round) {
+            posts.push(Post {
+                id: next_post_id,
+                round,
+                agent: 0,
+                kind: PostKind::Post,
+                parent: None,
+                text: event.text.trim().to_string(),
+                likes: 0,
+                source: Some(event.source.clone()),
+            });
+            next_post_id += 1;
+        }
         for agent_idx in order {
             if rng.next_f64() >= agents[agent_idx].activity as f64 {
                 continue;
@@ -242,6 +282,7 @@ pub fn simulate_with_progress(
                         parent: None,
                         text,
                         likes: 0,
+                        source: None,
                     });
                     next_post_id += 1;
                     record.kind = "post".to_string();
@@ -252,11 +293,13 @@ pub fn simulate_with_progress(
                     match target_post {
                         Some(post) => {
                             post.likes += 1;
-                            let author = post.agent;
-                            reach[author] += 1.0;
+                            let author = post.source.is_none().then_some(post.agent);
                             record.kind = "like".to_string();
                             record.target = Some(post.id);
-                            target_author = Some(author);
+                            if let Some(author) = author {
+                                reach[author] += 1.0;
+                                target_author = Some(author);
+                            }
                         }
                         None => {
                             record.kind = "ignore".to_string();
@@ -265,13 +308,18 @@ pub fn simulate_with_progress(
                     }
                 }
                 ActionKind::Reply => {
-                    let target = raw
-                        .target
-                        .or(fallback_target)
-                        .and_then(|t| posts.iter().find(|p| p.id == t).map(|p| (p.id, p.agent)));
+                    let target = raw.target.or(fallback_target).and_then(|t| {
+                        posts
+                            .iter()
+                            .find(|p| p.id == t)
+                            .map(|p| (p.id, p.source.is_none().then_some(p.agent)))
+                    });
                     match target {
                         Some((parent_id, author)) => {
-                            reach[author] += 2.0;
+                            if let Some(author) = author {
+                                reach[author] += 2.0;
+                                target_author = Some(author);
+                            }
                             let text = text_or_fallback(&raw.text, &raw.why);
                             posts.push(Post {
                                 id: next_post_id,
@@ -281,11 +329,11 @@ pub fn simulate_with_progress(
                                 parent: Some(parent_id),
                                 text,
                                 likes: 0,
+                                source: None,
                             });
                             next_post_id += 1;
                             record.kind = "reply".to_string();
                             record.target = Some(parent_id);
-                            target_author = Some(author);
                         }
                         None => {
                             record.kind = "ignore".to_string();
@@ -298,11 +346,14 @@ pub fn simulate_with_progress(
                         posts
                             .iter()
                             .find(|p| p.id == t)
-                            .map(|p| (p.id, p.agent, p.text.clone()))
+                            .map(|p| (p.id, p.source.is_none().then_some(p.agent), p.text.clone()))
                     });
                     match target {
                         Some((parent_id, author, original)) => {
-                            reach[author] += 2.0;
+                            if let Some(author) = author {
+                                reach[author] += 2.0;
+                                target_author = Some(author);
+                            }
                             let text = if raw.text.trim().is_empty() {
                                 format!("RT: {}", crate::prompt::truncate_chars(&original, 100))
                             } else {
@@ -316,11 +367,11 @@ pub fn simulate_with_progress(
                                 parent: Some(parent_id),
                                 text,
                                 likes: 0,
+                                source: None,
                             });
                             next_post_id += 1;
                             record.kind = "repost".to_string();
                             record.target = Some(parent_id);
-                            target_author = Some(author);
                         }
                         None => {
                             record.kind = "ignore".to_string();
@@ -418,5 +469,6 @@ pub fn simulate_with_progress(
         agents: agents_final,
         posts,
         actions,
+        interventions: interventions.to_vec(),
     })
 }

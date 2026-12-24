@@ -19,6 +19,17 @@ pub fn render_markdown(run: &StoredRun) -> String {
         result.agents.len()
     ));
 
+    if !result.interventions.is_empty() {
+        out.push_str("## Counterfactual fork\n\n");
+        for item in &result.interventions {
+            out.push_str(&format!(
+                "- Injected at round {} from **{}**: \"{}\"\n",
+                item.round, item.source, item.text
+            ));
+        }
+        out.push_str("\nThis run replays the scenario with the same seed and an injected event. Rounds before the injection match the baseline replay.\n\n");
+    }
+
     out.push_str("## Likely outcome\n\n");
     if let (Some(index), Some(outcome)) = (result.outcome_index, result.outcome.as_ref()) {
         out.push_str(&format!(

@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::fork::Intervention;
 use crate::scenario::Scenario;
 
 /// Agent state during a run.
@@ -67,6 +68,9 @@ pub struct Post {
     pub text: String,
     /// Number of likes.
     pub likes: u32,
+    /// Synthetic source name for injected events. When set, `agent` is unused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
 }
 
 /// Action an agent chose in this round.
@@ -240,6 +244,9 @@ pub struct RunResult {
     pub posts: Vec<Post>,
     /// Every logged action.
     pub actions: Vec<ActionRecord>,
+    /// External events injected into this run (counterfactual fork).
+    #[serde(default)]
+    pub interventions: Vec<Intervention>,
 }
 
 impl RunResult {

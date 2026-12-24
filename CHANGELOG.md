@@ -17,6 +17,7 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 
 ### Docs
 
+- Track A results on the 30-event set (`docs/research/track-a-30.md`): three-run poll comparison for llama3.2:1b, qwen2.5:1.5b and qwen2.5:3b vs Gemini Flash-Lite and base rate; best small model qwen2.5:3b at 0.490 Brier vs base 0.402 and big 0.364; category split and limits.
 - M6 small-model research notes (`docs/research/m6-small-models.md`): clean 2026 benchmark for six Ollama models, feed simulation vs single big agent vs base rate, prompt-sensitivity findings, three-model ensemble, independent agent poll mode, and next experiments (scalar forecast, hybrid prior, grounded stance updates).
 - Desktop pivot evaluation (`docs/research/desktop-pivot.md`), decision record 0006 (desktop shell + local runtimes), and V2 live checks (`docs/research/v2-live-checks.md`: Gemini 3.5 Flash-Lite run/fork/chat/score, Gemini 3.8 Flash attempt, Ollama qwen2.5:0.5b run, desktop `--smoke`, rate limits, open items).
 - README, ARCHITECTURE, AGENTS, and ROADMAP updated for the desktop app, local models, and milestone M5.

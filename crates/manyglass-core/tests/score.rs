@@ -2,11 +2,13 @@
 
 use manyglass_core::{
     brier_score, brier_skill, calibration, log_loss, parse_probabilities, parse_scalar_probability,
-    render_score_markdown, score_events, top_choice, CompletionRequest, CompletionResponse,
-    CountingModel, EventCase, EventSet, Model, Result,
+    render_fork_score_markdown, render_score_markdown, score_event_forks, score_events, top_choice,
+    CompletionRequest, CompletionResponse, CountingModel, EventCase, EventSet, ForkDirection,
+    Model, Result,
 };
 
 const EVENTS_EXAMPLE: &str = include_str!("../../../examples/events.json");
+const TRACK_B_EVENTS: &str = include_str!("../../../examples/events-track-b.json");
 
 #[track_caller]
 fn approx(a: f32, b: f32, tol: f32) {
@@ -685,6 +687,196 @@ fn pool_log_odds_combines_forecasts_and_handles_empty() {
     assert!(manyglass_core::pool_log_odds(&[vec![0.5, 0.5]], 2)
         .iter()
         .all(|p| p.is_finite()));
+}
+
+fn fork_scenario(direction: ForkDirection) -> EventSet {
+    let direction = match direction {
+        ForkDirection::TowardFirst => "toward_first",
+        ForkDirection::TowardSecond => "toward_second",
+    };
+    serde_json::from_str(&format!(
+        r#"{{
+          "name": "Fork test",
+          "events": [
+            {{
+              "id": "fork-case",
+              "date": "2024-01-01",
+              "outcome": "Yes",
+              "base_rates": [0.5, 0.5],
+              "base_rate_note": "even odds",
+              "fork": {{
+                "round": 2,
+                "text": "Counterfactual test event: the company fully reverses its plan.",
+                "expected_direction": "{direction}"
+              }},
+              "scenario": {{
+                "title": "Fork score test",
+                "seed_text": "A company announced a change and users complained.",
+                "question": "Will the company reverse?",
+                "options": ["No", "Yes"],
+                "rounds": 2,
+                "agents": [
+                  {{ "name": "A1", "group": "users", "stance": 40, "activity": 1.0 }},
+                  {{ "name": "A2", "group": "users", "stance": 60, "activity": 1.0 }}
+                ]
+              }}
+            }}
+          ]
+        }}"#
+    ))
+    .unwrap()
+}
+
+struct ForkReactsModel;
+
+impl Model for ForkReactsModel {
+    fn name(&self) -> &str {
+        "fork-reacts-test"
+    }
+    fn complete(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
+        let delta = if request.prompt.contains("Counterfactual test event") {
+            10
+        } else {
+            0
+        };
+        Ok(CompletionResponse {
+            text: format!(
+                r#"{{"action":"post","target":null,"delta":{delta},"why":"test","text":"A test post."}}"#
+            ),
+        })
+    }
+}
+
+#[test]
+fn fork_benchmark_scores_direction_and_reports() {
+    let set = fork_scenario(ForkDirection::TowardSecond);
+    let summary = score_event_forks(&set, &ForkReactsModel, 2, None).unwrap();
+    assert_eq!(summary.fork_event_count, 1);
+    assert_eq!(summary.direction_pairs, 2);
+    assert_eq!(summary.direction_hits, 2);
+    approx(summary.direction_accuracy, 1.0, 1e-6);
+    // Raw model deltas use the engine's 0.5 scale: +10 becomes +5.
+    approx(summary.mean_expected_shift, 5.0, 0.01);
+    approx(summary.mean_abs_shift, 5.0, 0.01);
+    let event = &summary.events[0];
+    approx(event.baseline_stance, 50.0, 0.01);
+    approx(event.fork_stance, 55.0, 0.01);
+    assert_eq!(event.expected_direction, ForkDirection::TowardSecond);
+
+    let report = render_fork_score_markdown(&summary);
+    assert!(report.contains("## Counterfactual forks"), "{report}");
+    assert!(report.contains("Direction hits: 2/2"), "{report}");
+    assert!(report.contains("fork-case"), "{report}");
+
+    // The same positive shift misses when the fork is expected to move the other way.
+    let wrong_way = fork_scenario(ForkDirection::TowardFirst);
+    let summary = score_event_forks(&wrong_way, &ForkReactsModel, 2, None).unwrap();
+    assert_eq!(summary.direction_hits, 0);
+    approx(summary.mean_expected_shift, -5.0, 0.01);
+}
+
+#[test]
+fn fork_benchmark_rejects_a_round_outside_the_run() {
+    let set = fork_scenario(ForkDirection::TowardSecond);
+    let err = score_event_forks(&set, &ForkReactsModel, 1, Some(1)).unwrap_err();
+    assert!(err.to_string().contains("fork round 2 is outside"), "{err}");
+}
+
+#[test]
+fn track_b_event_set_is_valid_balanced_and_sourced() {
+    let set: EventSet = serde_json::from_str(TRACK_B_EVENTS).unwrap();
+    set.validate().unwrap();
+    assert!(set.events.len() >= 15, "at least 15 real cases");
+    let mut ids = Vec::new();
+    let mut yes = 0;
+    let mut no = 0;
+    let mut categories = std::collections::BTreeMap::new();
+    for event in &set.events {
+        assert!(
+            !ids.contains(&event.id.as_str()),
+            "duplicate id {}",
+            event.id
+        );
+        ids.push(event.id.as_str());
+        assert!(event.date.len() == 10, "{} date is YYYY-MM-DD", event.id);
+        assert!(
+            !event.category.trim().is_empty(),
+            "{} has a category",
+            event.id
+        );
+        *categories.entry(event.category.as_str()).or_insert(0) += 1;
+        assert!(
+            event.sources.len() >= 2 && event.sources.iter().all(|s| s.starts_with("https://")),
+            "{} has at least two https sources",
+            event.id
+        );
+        assert_eq!(
+            event.scenario.options.len(),
+            2,
+            "{} has two options",
+            event.id
+        );
+        assert_eq!(
+            event.scenario.agents.len(),
+            6,
+            "{} has six agents",
+            event.id
+        );
+        assert!(
+            event.scenario.agents.iter().map(|a| a.stance).sum::<f32>() / 6.0 == 50.0,
+            "{} starting stance mean is 50",
+            event.id
+        );
+        let outcome_idx = event
+            .scenario
+            .options
+            .iter()
+            .position(|o| o == &event.outcome)
+            .unwrap();
+        let fork = event
+            .fork
+            .as_ref()
+            .unwrap_or_else(|| panic!("{} has a fork", event.id));
+        assert!(fork.round >= 1 && fork.round <= event.scenario.rounds);
+        assert!(
+            fork.text.chars().count() <= 120,
+            "{} fork text fits the feed event cut",
+            event.id
+        );
+        assert!(!fork.source.trim().is_empty());
+        if outcome_idx == 1 {
+            yes += 1;
+            assert_eq!(fork.expected_direction, ForkDirection::TowardFirst);
+        } else {
+            no += 1;
+            assert_eq!(fork.expected_direction, ForkDirection::TowardSecond);
+        }
+        let map = &event.scenario.map;
+        assert!(map.entities.len() >= 4, "{} has a knowledge map", event.id);
+        assert!(map.relations.len() >= 4, "{} has map relations", event.id);
+        for relation in &map.relations {
+            assert!(
+                map.entities.iter().any(|e| e.name == relation.from),
+                "{} relation from {} is an entity",
+                event.id,
+                relation.from
+            );
+            assert!(
+                map.entities.iter().any(|e| e.name == relation.to),
+                "{} relation to {} is an entity",
+                event.id,
+                relation.to
+            );
+        }
+        let rates = event.base_rates.as_ref().expect("base rates");
+        assert_eq!(rates, &vec![0.5, 0.5]);
+        assert!(!event.base_rate_note.trim().is_empty());
+        assert!(!event.scenario.seed_text.trim().is_empty());
+    }
+    assert_eq!((yes, no), (9, 9), "balanced outcomes");
+    assert_eq!(categories.get("pricing"), Some(&8));
+    assert_eq!(categories.get("product launch"), Some(&4));
+    assert_eq!(categories.get("PR crisis"), Some(&6));
 }
 
 struct PollModel {

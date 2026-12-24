@@ -607,6 +607,7 @@ fn run_scores(state: &Arc<AppState>, body: &str) -> std::result::Result<(u16, Va
     let file = ScoreFile {
         markdown: markdown.clone(),
         summary,
+        forks: None,
     };
     std::fs::create_dir_all(&state.data_dir)?;
     std::fs::write(state.data_dir.join("scores.json"), file.to_json()?)?;

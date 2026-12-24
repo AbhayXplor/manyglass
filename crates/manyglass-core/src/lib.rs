@@ -45,10 +45,12 @@ pub use rng::Rng;
 pub use scenario::{AgentSpec, Entity, KnowledgeMap, Relation, Scenario};
 pub use score::{
     brier_score, brier_skill, calibration, example_event_set, log_loss, parse_probabilities,
-    parse_scalar_probability, pool_log_odds, probability_schema, render_score_markdown,
-    scalar_probability_schema, score_events, score_events_with_mode, stance_probs, top_choice,
-    Calibration, CalibrationBin, CountingModel, CrowdMode, EventCase, EventScore, EventSet,
-    ScoreFile, ScoreSummary, Usage, CALIBRATION_BINS, EXAMPLE_EVENTS_JSON, LOG_FLOOR,
+    parse_scalar_probability, pool_log_odds, probability_schema, render_fork_score_markdown,
+    render_score_markdown, scalar_probability_schema, score_event_forks, score_events,
+    score_events_with_mode, stance_probs, top_choice, Calibration, CalibrationBin, CountingModel,
+    CrowdMode, EventCase, EventScore, EventSet, ForkBenchSummary, ForkCase, ForkDirection,
+    ForkEventScore, ScoreFile, ScoreSummary, Usage, CALIBRATION_BINS, EXAMPLE_EVENTS_JSON,
+    LOG_FLOOR,
 };
 pub use server::{serve, serve_loop, spawn_local_server, AppState, StaticFile};
 pub use store::Store;

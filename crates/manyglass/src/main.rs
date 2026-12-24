@@ -51,6 +51,8 @@ RUN OPTIONS:
   --events FILE               Score: JSON file with dated events and known outcomes
   --mode sim|poll             Score: crowd mode. sim = multi-round feed simulation (default);
                               poll = one independent probability forecast per agent, log-odds pooled
+  --forks                     Score: also score counterfactual forks on events that define a fork
+                              (sim mode only; see examples/events-track-b.json)
   --big-backend KIND          Score: backend for the single big agent (default: same as crowd)
   --big-provider ID           Score: provider for the big agent
   --big-model NAME            Score: model for the big agent (default: same as crowd)
@@ -610,10 +612,24 @@ fn cmd_score(args: &[String]) -> manyglass_core::Result<()> {
         price_in,
         price_out,
     )?;
-    let markdown = manyglass_core::render_score_markdown(&summary);
+    let mut markdown = manyglass_core::render_score_markdown(&summary);
+    let forks = args.iter().any(|a| a == "--forks");
+    let fork_summary = if forks {
+        if crowd_mode == manyglass_core::CrowdMode::Poll {
+            return Err(Error::Invalid("--forks works with --mode sim only".into()));
+        }
+        let summary =
+            manyglass_core::score_event_forks(&events, backend.as_ref(), runs as u32, rounds)?;
+        markdown.push_str("\n\n");
+        markdown.push_str(&manyglass_core::render_fork_score_markdown(&summary));
+        Some(summary)
+    } else {
+        None
+    };
     let file = manyglass_core::ScoreFile {
         markdown: markdown.clone(),
         summary,
+        forks: fork_summary,
     };
     std::fs::create_dir_all(&data)?;
     let scores_path = data.join("scores.json");

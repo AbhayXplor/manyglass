@@ -59,6 +59,10 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 
 - Chat with any agent: `chat` module (`resolve_agent`, `build_chat_prompt`, `chat_with_agent`, `ChatMessage`) answers as one agent from the stored run (persona, view, own posts and actions, injected events; says it is a simulation, not a real person; must say when it does not know; plain-text reply, think blocks stripped, 600-char cap). CLI `manyglass chat <run-id> [--agent NAME|INDEX] [--message TEXT]` (one-shot or REPL). Server `POST /api/runs/{id}/chat` `{agent, message, history?, backend?, provider?, model?}`. Web UI: 'Ask an agent' box under live and saved reports.
 
+### Added
+
+- Scoring against real events: `score` module (`EventSet`, `EventCase`, `score_events`, `render_score_markdown`, `CountingModel`, `ScoreFile`). Crowd outcome shares over seeds, a single big-agent forecast per event (lenient JSON probability parsing, uniform fallback flagged), and a base-rate baseline. Metrics: multiclass Brier score, log loss with a 0.001 floor, top-choice accuracy, pooled reliability bins with ECE, Brier skill vs base rate, calls, approximate tokens, elapsed time, and optional USD cost (`--price-in`, `--price-out`). CLI `manyglass score --events FILE --backend ... --runs N [--rounds N]` writes `data/scores.json` and `data/scores.md`; `GET /api/scores`; web UI Scoring tab. `examples/events.json` with four dated events (Brexit 2016, UK election 2024, World Cup 2022 final, Champions League 2023 final).
+
 ### Changed
 
 - Multi-run summary: each outcome share now has a 95% Wilson interval (`low`, `high`); `MultiRunSummary` includes up to 5 representative quotes (`RunQuote`) from the runs; the multi-run report shows the range column, a quotes section, and a confidence note; CLI `--runs` prints the ranges.

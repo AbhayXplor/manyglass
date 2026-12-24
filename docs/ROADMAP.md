@@ -48,6 +48,7 @@ Milestones are intentionally small. Each one ends with working software, tests, 
 - [x] Local model backend: Ollama, llama.cpp, and LM Studio over loopback OpenAI-compatible endpoints (CLI, server, UI)
 - [x] Desktop shell (`desktop/`, tao + wry): native window, ephemeral local server, app-data folder, `--smoke` self-test
 - [x] Desktop CI (Windows build/tests/size, Linux WebKitGTK check) and release-build workflow (Windows, Linux, macOS)
+- [x] Release workflow verified: all three OS builds attach binaries to a draft GitHub Release (run 51617404448); the downloaded Windows CLI and desktop `--smoke` pass. A `v*` tag publish and running the macOS/Linux binaries are still open
 - [x] Live checks with Gemini 3.5 Flash-Lite (run, chat, fork, score), Ollama qwen2.5:0.5b, and the desktop `--smoke`
 - [x] Google thinking-model output headroom (512 extra tokens, `thinkingLevel: LOW` for non-lite Gemini 3; verified with gemini-3.5-flash: complete reply in 45 s. gemini-3.8-flash stayed HTTP 503 high demand)
 

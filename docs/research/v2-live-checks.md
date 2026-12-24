@@ -96,11 +96,24 @@ Command: `manyglass run examples/harbor-fees.json --backend local --model qwen2.
 - Asked one question in the chat box with the local backend: reply in **1.25 s** ("Mara I do not know or see the reactions of the crowd. My view is 55 out of 100, and I do not have enough information to provide an accurate prediction."), status cleared. Console logs had no errors; network calls were 200/202.
 - Found and fixed a label bug: the runtime picker showed "1 models" for a single model (issue #61).
 
+## 5. Release builds and draft GitHub Release
+
+- **First run (51615381417, manual, before issue #63):** the CLI and desktop builds succeeded on Windows, Linux (WebKitGTK), and macOS and staged 4 files per OS, but all three jobs failed at `Upload artifacts`: "Failed to CreateArtifact: Artifact storage quota has been hit." That is an account-level Actions storage quota, not a build failure.
+- **After the workflow change (issue #63 / PR #64):** manual run 51617404448 with `release_tag=v0.2.0-preview` succeeded on all three OS (Linux, macOS, Windows). It created a **draft** GitHub Release `v0.2.0-preview` (not published) with 12 assets, 4 per platform:
+  - Windows x64: `manyglass.exe` 3,512,320 bytes; `manyglass-desktop.exe` 3,721,216 bytes
+  - Linux x64: `manyglass` 3,916,816 bytes; `manyglass-desktop` 4,226,160 bytes
+  - macOS: `manyglass` 3,040,064 bytes; `manyglass-desktop` 3,231,088 bytes
+  - `LICENSE` and `README.md` for each platform.
+- **Downloaded check (Windows assets from the draft):** the CLI printed the provider list (`openrouter`, `openai`, `anthropic`, ...); the desktop binary ran `--smoke --data <temp>` and printed `{"page":"ok","api":"ok","local":"ok","webgpu":"adapter","title":"Manyglass","ua":"... Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0"}` with exit 0.
+- The draft release was left unpublished for the owner (publish, or delete it, on the Releases page).
+- Not checked: the `v*` tag publish path (no tag was pushed), and the Linux/macOS binaries were built but not run.
+
 ## Not verified
 
 - **WebLLM inside the desktop window:** the webview reports WebGPU with an adapter, but loading and running a WebLLM model there was not tried. Until tested, use a local runtime (Ollama/LM Studio/llama.cpp) for local models in the desktop app.
-- **macOS and Linux desktop runtime:** macOS was not built here; Linux was compile-checked only in CI (no window run). The release workflow builds all three but has not been run yet.
-- **Installers / signing / auto-update:** the release workflow uploads plain binaries, not MSI/DMG/AppImage packages.
+- **macOS and Linux desktop runtime:** the release workflow built both binaries (macOS and Linux), but neither was run here; Linux gets a compile check in Desktop CI only. Local runs were Windows only.
+- **Release tag publish path:** the draft-release path was verified by manual run; a `v*` tag push that publishes a release was not tried.
+- **Installers / signing / auto-update:** the release workflow attaches plain binaries, not MSI/DMG/AppImage packages.
 - **Gemini 3.8 Flash and other Gemini models:** 3.8 Flash never returned content (503). Besides 3.5 Flash-Lite (full run, chat, fork, score), only one 3.5 Flash chat call was checked. Other cloud providers (OpenAI, Anthropic, OpenRouter, ...) were not live-checked with fresh keys.
 - **Scoring strength:** one seed per event on four small events. Do not read the crowd numbers as evidence of accuracy.
 - **Local model quality:** only `qwen2.5:0.5b` was pulled and run; no larger local model (1B–8B) or grammar-constrained local decoding was tested.

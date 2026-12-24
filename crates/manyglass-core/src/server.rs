@@ -137,6 +137,19 @@ pub fn serve_loop(server: Server, state: Arc<AppState>) {
     }
 }
 
+/// Bind to an ephemeral port on 127.0.0.1 and serve in a background thread.
+/// Returns the base URL, for example `http://127.0.0.1:54321`.
+pub fn spawn_local_server(state: Arc<AppState>) -> Result<String> {
+    let server =
+        Server::http("127.0.0.1:0").map_err(|e| Error::Io(std::io::Error::other(e.to_string())))?;
+    let addr = server
+        .server_addr()
+        .to_ip()
+        .ok_or_else(|| Error::Io(std::io::Error::other("server address is missing")))?;
+    thread::spawn(move || serve_loop(server, state));
+    Ok(format!("http://{addr}"))
+}
+
 fn handle(state: &Arc<AppState>, mut request: Request) {
     let method = request.method().clone();
     let url = request.url().to_string();

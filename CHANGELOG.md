@@ -13,6 +13,8 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 
 ### Added
 
+- Desktop app shell (`desktop/` crate, `manyglass-desktop` binary): a native window around the embedded UI and local server on an ephemeral 127.0.0.1 port. WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux. Data lives in the OS app-data folder unless `--data` is given; `--smoke` checks the page, API, and WebGPU in the webview and prints a JSON line. Added Desktop CI (Windows build/tests/size, Linux WebKitGTK check) and a release-build workflow for Windows, Linux, and macOS.
+- Core `assets` module holds the embedded web UI files and example scenario for both the CLI server and the desktop shell; `spawn_local_server` starts the API on an ephemeral localhost port.
 - Repository foundation: README, architecture, roadmap, design records, contribution, security, and conduct documents.
 - Research notes on the prediction and simulation landscape in `docs/research/landscape.md`.
 - GitHub workflow: issue templates, pull request template, CI, Dependabot.

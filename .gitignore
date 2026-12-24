@@ -1,5 +1,6 @@
 # Rust
 /target/
+desktop/target/
 **/*.rs.bk
 
 # Node / web

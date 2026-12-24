@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["crates/manyglass-core", "crates/manyglass"]
+exclude = ["desktop"]
 
 [workspace.package]
 version = "0.0.0"

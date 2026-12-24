@@ -163,6 +163,89 @@ function renderDetails(result) {
   return `<h2>Feed (${posts.length})</h2>${feed}${more}<h2>Agents (${agents.length})</h2>${cards}`;
 }
 
+// Chat with one agent, grounded in the saved run.
+function renderChat(runId, result) {
+  const agents = (result && result.agents) || [];
+  if (!agents.length || !runId) return "";
+  const options = agents.map((agent, index) => (
+    `<option value="${index}">${escapeHtml(agent.name)} (${escapeHtml(agent.group || "general")})</option>`
+  )).join("");
+  return `<div class="chat-box" data-run="${escapeHtml(runId)}">` +
+    `<h2>Ask an agent</h2>` +
+    `<p class="muted">Read-only chat grounded in this run. The agent only knows its persona, view, and actions from this simulation. It uses the backend selected in the Run tab.</p>` +
+    `<div class="row"><label>Agent <select class="chat-agent">${options}</select></label>` +
+    `<button class="small chat-clear">New chat</button></div>` +
+    `<div class="chat-log"></div>` +
+    `<div class="row"><input class="chat-input" type="text" placeholder="Ask this agent a question" size="50">` +
+    `<button class="primary small chat-send">Ask</button></div>` +
+    `<p class="muted chat-status"></p></div>`;
+}
+
+function wireChat(root) {
+  const box = root.querySelector(".chat-box");
+  if (!box) return;
+  const runId = box.dataset.run;
+  const log = box.querySelector(".chat-log");
+  const input = box.querySelector(".chat-input");
+  const send = box.querySelector(".chat-send");
+  const select = box.querySelector(".chat-agent");
+  const status = box.querySelector(".chat-status");
+  let history = [];
+
+  const line = (role, text, name) => (
+    `<div class="chat-line ${role === "user" ? "chat-user" : "chat-agent"}">` +
+    `<strong>${escapeHtml(role === "user" ? "You" : name)}</strong> ${escapeHtml(text)}</div>`
+  );
+
+  box.querySelector(".chat-clear").addEventListener("click", () => {
+    history = [];
+    log.innerHTML = "";
+    status.textContent = "";
+    status.className = "muted chat-status";
+  });
+
+  async function ask() {
+    const message = input.value.trim();
+    if (!message) {
+      status.textContent = "Type a question first.";
+      status.className = "error chat-status";
+      return;
+    }
+    const backend = $("backend").value;
+    const body = { agent: select.value, message, history, backend };
+    if (backend === "provider") {
+      body.provider = $("run-provider").value;
+      body.model = $("run-model").value.trim();
+    }
+    const agentName = select.options[select.selectedIndex] ? select.options[select.selectedIndex].textContent : "Agent";
+    send.disabled = true;
+    status.textContent = "Asking...";
+    status.className = "muted chat-status";
+    input.value = "";
+    log.insertAdjacentHTML("beforeend", line("user", message, agentName));
+    log.scrollTop = log.scrollHeight;
+    try {
+      const { data } = await api(`/api/runs/${encodeURIComponent(runId)}/chat`, { method: "POST", body });
+      history.push({ role: "user", content: message });
+      history.push({ role: "assistant", content: data.reply });
+      log.insertAdjacentHTML("beforeend", line("assistant", data.reply, data.agent || agentName));
+      log.scrollTop = log.scrollHeight;
+      status.textContent = "";
+    } catch (err) {
+      status.textContent = err.message;
+      status.className = "error chat-status";
+    } finally {
+      send.disabled = false;
+      input.focus();
+    }
+  }
+
+  send.addEventListener("click", () => { ask(); });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") ask();
+  });
+}
+
 // ---------------------------------------------------------------- browser worker
 
 async function initGpuStatus() {
@@ -419,6 +502,7 @@ async function watchRun(id) {
   $("live-stats").textContent = "Waiting for the first round...";
   $("live-log").textContent = "";
   $("live-shares").innerHTML = "";
+  $("live-chat").innerHTML = "";
   $("live-card").scrollIntoView({ behavior: "smooth", block: "start" });
 
   const lines = [];
@@ -474,6 +558,8 @@ async function watchRun(id) {
       $("live-stats").textContent = "Run finished and saved.";
       $("live-shares").innerHTML = data.summary ? renderShares(data.summary) : "";
       $("report").innerHTML = renderReport(data.report || "") + renderDetails(data.result);
+      $("live-chat").innerHTML = renderChat(id, data.result);
+      wireChat($("live-chat"));
       $("report-card").classList.remove("hidden");
       $("report-card").scrollIntoView({ behavior: "smooth", block: "start" });
       loadRuns().catch(() => {});
@@ -685,6 +771,8 @@ async function loadRuns() {
 async function openRun(id) {
   const { data } = await api(`/api/runs/${encodeURIComponent(id)}`);
   $("saved-report").innerHTML = renderReport(data.report || "") + renderDetails(data.result);
+  $("saved-chat").innerHTML = renderChat(id, data.result);
+  wireChat($("saved-chat"));
   $("saved-report-card").classList.remove("hidden");
   $("saved-report-card").scrollIntoView({ behavior: "smooth", block: "start" });
 }

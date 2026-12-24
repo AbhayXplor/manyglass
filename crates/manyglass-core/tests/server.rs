@@ -43,8 +43,15 @@ fn call(method: &str, url: &str, body: Option<&str>, csrf: bool) -> (u16, String
     }
 }
 
-fn spawn_fake_worker(base: String, stop: Arc<AtomicBool>) -> thread::JoinHandle<()> {
-    thread::spawn(move || {
+type SeenRequests = Arc<std::sync::Mutex<Vec<CompletionRequest>>>;
+
+fn spawn_fake_worker(
+    base: String,
+    stop: Arc<AtomicBool>,
+) -> (thread::JoinHandle<()>, SeenRequests) {
+    let seen: SeenRequests = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen_worker = Arc::clone(&seen);
+    let handle = thread::spawn(move || {
         let scripted = ScriptedModel;
         while !stop.load(Ordering::SeqCst) {
             let (status, body) = call(
@@ -57,10 +64,6 @@ fn spawn_fake_worker(base: String, stop: Arc<AtomicBool>) -> thread::JoinHandle<
                 continue;
             }
             let job: InferJob = serde_json::from_str(&body).unwrap();
-            assert!(
-                job.json_schema.is_some(),
-                "browser jobs carry the action schema"
-            );
             let request = CompletionRequest {
                 system: job.system,
                 prompt: job.prompt,
@@ -68,7 +71,13 @@ fn spawn_fake_worker(base: String, stop: Arc<AtomicBool>) -> thread::JoinHandle<
                 temperature: job.temperature,
                 json_schema: job.json_schema,
             };
-            let text = scripted.complete(&request).unwrap().text;
+            let text = if request.json_schema.is_some() {
+                scripted.complete(&request).unwrap().text
+            } else {
+                // Chat jobs ask for plain text.
+                seen_worker.lock().unwrap().push(request);
+                "I only know what I saw in this run.".to_string()
+            };
             let payload = json!({ "id": job.id, "text": text }).to_string();
             let (status, _) = call(
                 "POST",
@@ -78,7 +87,8 @@ fn spawn_fake_worker(base: String, stop: Arc<AtomicBool>) -> thread::JoinHandle<
             );
             assert_eq!(status, 200, "worker result accepted");
         }
-    })
+    });
+    (handle, seen)
 }
 
 #[test]
@@ -115,7 +125,7 @@ fn serves_static_ui_health_and_guards_mutations() {
 fn browser_backend_runs_through_worker_queue_and_saves() {
     let (base, _dir) = start_server();
     let stop = Arc::new(AtomicBool::new(false));
-    let worker = spawn_fake_worker(base.clone(), Arc::clone(&stop));
+    let (worker, _seen) = spawn_fake_worker(base.clone(), Arc::clone(&stop));
 
     let scenario: Value = serde_json::from_str(EXAMPLE).unwrap();
     let payload = json!({
@@ -257,7 +267,7 @@ fn run_requests_are_validated_and_errors_are_clean() {
 fn browser_multi_run_returns_summary_and_saves_each_seed() {
     let (base, _dir) = start_server();
     let stop = Arc::new(AtomicBool::new(false));
-    let worker = spawn_fake_worker(base.clone(), Arc::clone(&stop));
+    let (worker, _seen) = spawn_fake_worker(base.clone(), Arc::clone(&stop));
 
     let scenario: Value = serde_json::from_str(
         r#"{
@@ -442,4 +452,156 @@ fn provider_endpoints_list_presets_and_validate_input() {
         serde_json::from_str::<Value>(&body).unwrap()["removed"],
         true
     );
+}
+
+#[test]
+fn chat_endpoint_answers_as_the_chosen_agent() {
+    let (base, _dir) = start_server();
+    let stop = Arc::new(AtomicBool::new(false));
+    let (worker, seen) = spawn_fake_worker(base.clone(), Arc::clone(&stop));
+
+    let scenario: Value = serde_json::from_str(
+        r#"{
+          "title": "Chat test",
+          "seed_text": "A tiny test scenario.",
+          "question": "Which way?",
+          "options": ["Low", "High"],
+          "rounds": 1,
+          "agents": [
+            { "name": "Ada", "group": "g1", "bio": "A careful person.", "stance": 40, "activity": 1.0 },
+            { "name": "Bo", "group": "g2", "bio": "A bold person.", "stance": 60, "activity": 1.0 }
+          ]
+        }"#,
+    )
+    .unwrap();
+    let payload = json!({
+        "scenario": scenario,
+        "backend": "browser",
+        "seed": 3
+    })
+    .to_string();
+    let (status, body) = call("POST", &format!("{base}/api/runs"), Some(&payload), true);
+    assert_eq!(status, 202, "{body}");
+    let id = serde_json::from_str::<Value>(&body).unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    let deadline = Instant::now() + Duration::from_secs(15);
+    loop {
+        let (status, body) = call("GET", &format!("{base}/api/runs/{id}"), None, false);
+        assert_eq!(status, 200, "{body}");
+        let value: Value = serde_json::from_str(&body).unwrap();
+        if value["status"] == "done" {
+            break;
+        }
+        assert_ne!(value["status"], "error", "run failed: {body}");
+        assert!(Instant::now() < deadline, "run did not finish in time");
+        thread::sleep(Duration::from_millis(50));
+    }
+
+    // Chat by 1-based number. Browser backend is the default.
+    let chat = json!({"agent": 2, "message": "What did you think about the fee?"}).to_string();
+    let (status, body) = call(
+        "POST",
+        &format!("{base}/api/runs/{id}/chat"),
+        Some(&chat),
+        true,
+    );
+    assert_eq!(status, 200, "{body}");
+    let value: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(value["agent"], "Bo");
+    assert_eq!(value["reply"], "I only know what I saw in this run.");
+    {
+        let requests = seen.lock().unwrap();
+        let request = requests.last().expect("worker saw the chat prompt");
+        assert!(request.json_schema.is_none(), "chat asks for plain text");
+        assert!(request.system.contains("You are Bo"), "{}", request.system);
+        assert!(request.system.contains("not a real person"));
+        assert!(
+            request.prompt.contains("Bio: A bold person."),
+            "{}",
+            request.prompt
+        );
+        assert!(request.prompt.contains("What did you think about the fee?"));
+        assert!(
+            request.prompt.contains("NEW QUESTION FROM THE READER"),
+            "{}",
+            request.prompt
+        );
+    }
+
+    // Chat by name with history.
+    let chat = json!({
+        "agent": "Ada",
+        "message": "And later?",
+        "history": [
+            { "role": "user", "content": "What did you think about the fee?" },
+            { "role": "assistant", "content": "It was fine." }
+        ]
+    })
+    .to_string();
+    let (status, body) = call(
+        "POST",
+        &format!("{base}/api/runs/{id}/chat"),
+        Some(&chat),
+        true,
+    );
+    assert_eq!(status, 200, "{body}");
+    let value: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(value["agent"], "Ada");
+    {
+        let requests = seen.lock().unwrap();
+        let request = requests.last().expect("worker saw the chat prompt");
+        assert!(
+            request.prompt.contains("EARLIER IN THIS CHAT"),
+            "{}",
+            request.prompt
+        );
+        assert!(
+            request.prompt.contains("Ada: It was fine."),
+            "{}",
+            request.prompt
+        );
+    }
+
+    // Guards and validation.
+    let (status, _) = call(
+        "POST",
+        &format!("{base}/api/runs/{id}/chat"),
+        Some(&chat),
+        false,
+    );
+    assert_eq!(status, 403, "chat needs the X-Manyglass header");
+
+    let empty = json!({"agent": 1, "message": "   "}).to_string();
+    let (status, body) = call(
+        "POST",
+        &format!("{base}/api/runs/{id}/chat"),
+        Some(&empty),
+        true,
+    );
+    assert_eq!(status, 400, "{body}");
+    assert!(body.contains("message is required"), "{body}");
+
+    let unknown = json!({"agent": "Nobody", "message": "Hi"}).to_string();
+    let (status, body) = call(
+        "POST",
+        &format!("{base}/api/runs/{id}/chat"),
+        Some(&unknown),
+        true,
+    );
+    assert_eq!(status, 400, "{body}");
+    assert!(body.contains("no agent named Nobody"), "{body}");
+
+    let (status, _) = call(
+        "POST",
+        &format!("{base}/api/runs/missing-run/chat"),
+        Some(&chat),
+        true,
+    );
+    assert_eq!(status, 404);
+
+    stop.store(true, Ordering::SeqCst);
+    worker.join().unwrap();
 }

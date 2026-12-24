@@ -21,6 +21,7 @@ manyglass - a small lens on how crowds react
 USAGE:
   manyglass run <scenario.json> [options]
   manyglass fork <run-id> --at-round K --event TEXT [--source NAME] [options]
+  manyglass chat <run-id> [--agent NAME|INDEX] [--message TEXT] [options]
   manyglass list [--data DIR]
   manyglass show <run-id> [--data DIR]
   manyglass export <run-id> --out <file> [--data DIR]
@@ -49,6 +50,8 @@ RUN OPTIONS:
   --at-round K                Fork: round (1 to run rounds) where the event is injected
   --event TEXT                Fork: event text added to the feed at that round
   --source NAME               Fork: source label for the event (default: Breaking event)
+  --agent NAME|INDEX          Chat: agent name or 1-based number (default: 1)
+  --message TEXT              Chat: ask one question and exit; without it, chat until exit
   --data DIR                  Data directory (default: ./data or $MANYGLASS_DATA)
 
 SERVE OPTIONS:
@@ -85,6 +88,8 @@ const VALUE_FLAGS: &[&str] = &[
     "--at-round",
     "--event",
     "--source",
+    "--agent",
+    "--message",
     "--data",
     "--out",
     "--port",
@@ -109,6 +114,7 @@ fn run() -> manyglass_core::Result<()> {
     match command.as_str() {
         "run" => cmd_run(&args[1..]),
         "fork" => cmd_fork(&args[1..]),
+        "chat" => cmd_chat(&args[1..]),
         "list" => cmd_list(&args[1..]),
         "show" => cmd_show(&args[1..]),
         "export" => cmd_export(&args[1..]),
@@ -439,6 +445,67 @@ fn cmd_fork(args: &[String]) -> manyglass_core::Result<()> {
         println!("Fork report written: {out}\n");
     }
     print!("{report}");
+    Ok(())
+}
+
+fn cmd_chat(args: &[String]) -> manyglass_core::Result<()> {
+    let positional = positional(args);
+    let run_id = positional.first().ok_or_else(|| {
+        Error::Invalid(
+            "usage: manyglass chat <run-id> [--agent NAME|INDEX] [--message TEXT] [options]".into(),
+        )
+    })?;
+    let data = data_dir(args);
+    let run = {
+        let store = Store::open(&data)?;
+        store.load_run(run_id)?
+    };
+    let agent_arg = flag(args, "--agent").unwrap_or_else(|| "1".to_string());
+    let agent_index = manyglass_core::chat::resolve_agent(&run, &agent_arg)?;
+    let name = run.result.agents[agent_index].name.clone();
+    let backend = make_backend(args, &data)?;
+    if backend.name() == "scripted-test" {
+        eprintln!(
+            "note: using the scripted test backend. It writes fixed text and is not a real model."
+        );
+    }
+    let mut history: Vec<manyglass_core::ChatMessage> = Vec::new();
+    if let Some(message) = flag(args, "--message") {
+        let reply = manyglass_core::chat_with_agent(
+            &run,
+            agent_index,
+            &history,
+            &message,
+            backend.as_ref(),
+        )?;
+        println!("{name}: {reply}");
+        return Ok(());
+    }
+    eprintln!("Chat with {name} from {run_id}. Type a question, or 'exit' to stop.");
+    let stdin = std::io::stdin();
+    loop {
+        eprint!("You: ");
+        let _ = std::io::Write::flush(&mut std::io::stderr());
+        let mut line = String::new();
+        if stdin.read_line(&mut line)? == 0 {
+            break;
+        }
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if line == "exit" || line == "quit" {
+            break;
+        }
+        match manyglass_core::chat_with_agent(&run, agent_index, &history, line, backend.as_ref()) {
+            Ok(reply) => {
+                println!("{name}: {reply}\n");
+                history.push(manyglass_core::ChatMessage::user(line.to_string()));
+                history.push(manyglass_core::ChatMessage::assistant(reply));
+            }
+            Err(err) => eprintln!("error: {err}"),
+        }
+    }
     Ok(())
 }
 

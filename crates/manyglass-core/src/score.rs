@@ -56,7 +56,25 @@ pub fn stance_probs(mean_stance: f32, options: usize) -> Vec<f32> {
 /// Number of equal-width reliability bins for calibration.
 pub const CALIBRATION_BINS: usize = 5;
 
+/// How the crowd side computes probabilities in scoring.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CrowdMode {
+    /// Run the multi-round feed simulation and map each run's final mean view
+    /// onto the option anchors.
+    #[default]
+    Simulation,
+    /// Ask every agent once for a probability forecast, without a feed, and
+    /// pool the valid answers with a clipped log-odds mean. For two options
+    /// each agent gives one number from 0 to 100 for the first option; for
+    /// three or more options each agent gives a probability list.
+    Poll,
+}
+
 const BIG_AGENT_SYSTEM: &str = "You are a careful, honest forecaster. You give probability estimates for real-world questions. Reply only with JSON.";
+const POLL_SYSTEM: &str = "You are a careful, honest forecaster. You give probability estimates for real-world questions. Reply only with JSON.";
+/// Probability floor and ceiling for log-odds pooling, to avoid infinities.
+const POOL_CLIP: f32 = 0.02;
 
 /// One dated event with a known outcome and a scenario written before it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -518,8 +536,11 @@ pub struct EventScore {
     pub crowd_brier: f32,
     /// Crowd log loss.
     pub crowd_log_loss: f32,
-    /// Crowd runs used.
+    /// Crowd runs used (1 for poll mode).
     pub crowd_runs: u32,
+    /// Agent forecast replies that could not be parsed (poll mode).
+    #[serde(default)]
+    pub crowd_fallbacks: u32,
     /// Single big agent probability per option.
     pub big_probs: Vec<f32>,
     /// Big agent top option.
@@ -563,6 +584,12 @@ pub struct ScoreSummary {
     pub created_at: u64,
     /// Crowd model name.
     pub model: String,
+    /// How the crowd probabilities were computed.
+    #[serde(default)]
+    pub crowd_mode: CrowdMode,
+    /// Total agent forecast replies that could not be parsed (poll mode).
+    #[serde(default)]
+    pub crowd_fallbacks: u32,
     /// Seeds per event.
     pub runs: u32,
     /// Round override, if any.
@@ -640,7 +667,7 @@ fn base_rates_for(event: &EventCase) -> Vec<f32> {
     }
 }
 
-fn big_agent_prompt(event: &EventCase) -> String {
+fn forecast_context(event: &EventCase) -> String {
     let scenario = &event.scenario;
     let mut out = String::new();
     out.push_str(
@@ -656,10 +683,223 @@ fn big_agent_prompt(event: &EventCase) -> String {
     for (index, option) in scenario.options.iter().enumerate() {
         out.push_str(&format!("{}. {}\n", index, option));
     }
+    out
+}
+
+fn big_agent_prompt(event: &EventCase) -> String {
+    let mut out = forecast_context(event);
     out.push_str(
         "\nReply with JSON only: {\"probabilities\": [...]} with one number from 0 to 1 per option, in option order, adding up to 1.\n",
     );
     out
+}
+
+fn poll_agent_prompt(event: &EventCase, agent: &crate::scenario::AgentSpec) -> String {
+    let mut out = forecast_context(event);
+    let group = agent.group.trim();
+    if group.is_empty() {
+        out.push_str(&format!(
+            "\nYou are {}. {}\n",
+            agent.name.trim(),
+            agent.bio.trim()
+        ));
+    } else {
+        out.push_str(&format!(
+            "\nYou are {} ({}). {}\n",
+            agent.name.trim(),
+            group,
+            agent.bio.trim()
+        ));
+    }
+    out.push_str("Give your own honest forecast from the evidence in the context. Do not say what you want to happen.\n");
+    out.push_str(
+        "Reply with JSON only: {\"probabilities\": [...]} with one number from 0 to 1 per option, in option order, adding up to 1.\n",
+    );
+    out
+}
+
+/// Prompt for a two-option poll: one number from 0 to 100 for the first
+/// option. This is easier for small models than a probability list.
+fn binary_poll_agent_prompt(event: &EventCase, agent: &crate::scenario::AgentSpec) -> String {
+    let scenario = &event.scenario;
+    let first = &scenario.options[0];
+    let mut out = String::new();
+    out.push_str(
+        "Estimate one probability for a real-world question. The date and context below are from before the outcome was known. Use any numbers, polls, odds, or forecasts in the context.\n\n",
+    );
+    out.push_str(&format!("Date: {}\n", event.date));
+    out.push_str(&format!("Question: {}\n", scenario.question));
+    out.push_str(&format!(
+        "Context: {}\n",
+        truncate_chars(scenario.seed_text.trim(), 600)
+    ));
+    out.push_str(&format!("Target outcome: {}\n", first));
+    let group = agent.group.trim();
+    if group.is_empty() {
+        out.push_str(&format!(
+            "\nYou are {}. {}\n",
+            agent.name.trim(),
+            agent.bio.trim()
+        ));
+    } else {
+        out.push_str(&format!(
+            "\nYou are {} ({}). {}\n",
+            agent.name.trim(),
+            group,
+            agent.bio.trim()
+        ));
+    }
+    out.push_str(
+        "Give your own honest forecast from the evidence. Do not say what you want to happen.\n",
+    );
+    out.push_str(&format!(
+        "Reply with JSON only: {{\"probability\": N}} where N is your probability from 0 to 100 that the outcome is {:?}.\n",
+        first
+    ));
+    out
+}
+
+/// JSON Schema for a single probability number from 0 to 100.
+pub fn scalar_probability_schema() -> String {
+    r#"{
+  "type": "object",
+  "properties": {
+    "probability": { "type": "number", "minimum": 0, "maximum": 100 }
+  },
+  "required": ["probability"],
+  "additionalProperties": false
+}"#
+    .to_string()
+}
+
+/// Parse one probability from model text. Accepts JSON objects with a
+/// `probability`, `prob` or `p` key, optional code fences, or JSON in prose.
+/// Values above 1 are treated as percentages from 0 to 100; output is clamped
+/// to 0..1.
+pub fn parse_scalar_probability(text: &str) -> Option<f32> {
+    let body = strip_code_fence(text).to_string();
+    let mut candidates = vec![body.clone()];
+    if let (Some(start), Some(end)) = (body.find('{'), body.rfind('}')) {
+        if end > start {
+            candidates.push(body[start..=end].to_string());
+        }
+    }
+    for candidate in candidates {
+        if let Ok(value) = serde_json::from_str::<Value>(&candidate) {
+            if let Some(obj) = value.as_object() {
+                for key in ["probability", "prob", "p"] {
+                    let raw = match obj.get(key) {
+                        Some(Value::Number(n)) => n.as_f64(),
+                        Some(Value::String(s)) => s.trim().parse::<f64>().ok(),
+                        _ => None,
+                    };
+                    if let Some(v) = raw {
+                        if !v.is_finite() {
+                            return None;
+                        }
+                        let p = if v > 1.0 { v / 100.0 } else { v };
+                        return Some(p.clamp(0.0, 1.0) as f32);
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+/// JSON Schema for a probability list with one entry per option.
+pub fn probability_schema(options: usize) -> String {
+    format!(
+        r#"{{
+  "type": "object",
+  "properties": {{
+    "probabilities": {{
+      "type": "array",
+      "items": {{ "type": "number", "minimum": 0, "maximum": 1 }},
+      "minItems": {options},
+      "maxItems": {options}
+    }}
+  }},
+  "required": ["probabilities"],
+  "additionalProperties": false
+}}"#
+    )
+}
+
+/// Pool probability lists with a clipped log-odds mean, then normalize.
+pub fn pool_log_odds(samples: &[Vec<f32>], options: usize) -> Vec<f32> {
+    if options == 0 {
+        return Vec::new();
+    }
+    if samples.is_empty() {
+        return vec![1.0 / options as f32; options];
+    }
+    let mut pooled = vec![0.0_f32; options];
+    for (k, slot) in pooled.iter_mut().enumerate() {
+        let mut sum = 0.0_f32;
+        for sample in samples {
+            let p = sample
+                .get(k)
+                .copied()
+                .unwrap_or(0.0)
+                .clamp(POOL_CLIP, 1.0 - POOL_CLIP);
+            sum += (p / (1.0 - p)).ln();
+        }
+        let mean = sum / samples.len() as f32;
+        *slot = 1.0 / (1.0 + (-mean).exp());
+    }
+    let total: f32 = pooled.iter().sum();
+    if total <= 0.0 || !total.is_finite() {
+        return vec![1.0 / options as f32; options];
+    }
+    pooled.into_iter().map(|p| p / total).collect()
+}
+
+struct PollOutcome {
+    probs: Vec<f32>,
+    fallbacks: u32,
+}
+
+/// Ask every agent once for a probability forecast and pool the valid answers.
+/// Invalid replies are skipped and counted as fallbacks; if none parse, the
+/// forecast falls back to uniform.
+fn poll_forecast(event: &EventCase, model: &dyn Model) -> Result<PollOutcome> {
+    let n = event.scenario.options.len();
+    let binary = n == 2;
+    let schema = if binary {
+        scalar_probability_schema()
+    } else {
+        probability_schema(n)
+    };
+    let mut samples: Vec<Vec<f32>> = Vec::new();
+    let mut fallbacks = 0u32;
+    for agent in &event.scenario.agents {
+        let prompt = if binary {
+            binary_poll_agent_prompt(event, agent)
+        } else {
+            poll_agent_prompt(event, agent)
+        };
+        let response = model.complete(&CompletionRequest {
+            system: POLL_SYSTEM.to_string(),
+            prompt,
+            max_tokens: if binary { 80 } else { 120 },
+            temperature: 0.3,
+            json_schema: Some(schema.clone()),
+        })?;
+        let parsed = if binary {
+            parse_scalar_probability(&response.text).map(|p| vec![p, 1.0 - p])
+        } else {
+            parse_probabilities(&response.text, n)
+        };
+        match parsed {
+            Some(probs) => samples.push(probs),
+            None => fallbacks += 1,
+        }
+    }
+    Ok(PollOutcome {
+        probs: pool_log_odds(&samples, n),
+        fallbacks,
+    })
 }
 
 fn mean(values: &[f32]) -> f32 {
@@ -685,15 +925,40 @@ fn now_unix() -> u64 {
         .unwrap_or(0)
 }
 
-/// Score an event set. `crowd_model` runs the crowd simulation and
-/// `big_model` answers one forecast prompt per event (they can be the same
-/// model backend). `runs` is the number of seeds per event.
+/// Score an event set with the crowd simulation and a single big agent.
+/// `crowd_model` runs the crowd simulation and `big_model` answers one
+/// forecast prompt per event (they can be the same model backend). `runs` is
+/// the number of seeds per event.
 pub fn score_events(
     events: &EventSet,
     crowd_model: &dyn Model,
     big_model: &dyn Model,
     runs: u32,
     rounds: Option<u32>,
+    price_in: Option<f32>,
+    price_out: Option<f32>,
+) -> Result<ScoreSummary> {
+    score_events_with_mode(
+        events,
+        crowd_model,
+        big_model,
+        runs,
+        rounds,
+        CrowdMode::Simulation,
+        price_in,
+        price_out,
+    )
+}
+
+/// Score an event set with the chosen crowd mode.
+#[allow(clippy::too_many_arguments)]
+pub fn score_events_with_mode(
+    events: &EventSet,
+    crowd_model: &dyn Model,
+    big_model: &dyn Model,
+    runs: u32,
+    rounds: Option<u32>,
+    mode: CrowdMode,
     price_in: Option<f32>,
     price_out: Option<f32>,
 ) -> Result<ScoreSummary> {
@@ -711,6 +976,7 @@ pub fn score_events(
     let crowd = CountingModel::new(crowd_model);
     let big = CountingModel::new(big_model);
     let mut scores: Vec<EventScore> = Vec::with_capacity(events.events.len());
+    let mut total_fallbacks = 0u32;
 
     for event in &events.events {
         let options = &event.scenario.options;
@@ -721,21 +987,33 @@ pub fn score_events(
             .ok_or_else(|| Error::Invalid(format!("{}: outcome not in options", event.id)))?;
         let base_probs = base_rates_for(event);
 
-        // Crowd: run the seeds and average the probability distribution from
-        // each run's final mean view.
+        // Crowd: either run the feed simulation over seeds, or ask each agent
+        // once for an independent probability forecast.
         let before = crowd.usage();
-        let mut prob_sum = vec![0.0_f32; n];
-        for offset in 0..runs {
-            let result = simulate(&event.scenario, 1 + offset as u64, rounds, &crowd)?;
-            for (slot, p) in prob_sum
-                .iter_mut()
-                .zip(stance_probs(result.final_mean_stance, n))
-            {
-                *slot += p;
+        let (crowd_probs, crowd_fallbacks) = match mode {
+            CrowdMode::Simulation => {
+                let mut prob_sum = vec![0.0_f32; n];
+                for offset in 0..runs {
+                    let result = simulate(&event.scenario, 1 + offset as u64, rounds, &crowd)?;
+                    for (slot, p) in prob_sum
+                        .iter_mut()
+                        .zip(stance_probs(result.final_mean_stance, n))
+                    {
+                        *slot += p;
+                    }
+                }
+                (
+                    prob_sum.into_iter().map(|p| p / runs as f32).collect(),
+                    0u32,
+                )
             }
-        }
+            CrowdMode::Poll => {
+                let poll = poll_forecast(event, &crowd)?;
+                (poll.probs, poll.fallbacks)
+            }
+        };
         let crowd_usage = Usage::since(&before, &crowd.usage());
-        let crowd_probs: Vec<f32> = prob_sum.into_iter().map(|p| p / runs as f32).collect();
+        total_fallbacks += crowd_fallbacks;
 
         // Big agent: one prompt per event.
         let before = big.usage();
@@ -769,7 +1047,8 @@ pub fn score_events(
             crowd_correct: crowd_top == Some(outcome_index),
             crowd_brier,
             crowd_log_loss: log_loss(&crowd_probs, outcome_index),
-            crowd_runs: runs,
+            crowd_runs: if mode == CrowdMode::Poll { 1 } else { runs },
+            crowd_fallbacks,
             big_top: big_top.map(|i| options[i].clone()),
             big_correct: big_top == Some(outcome_index),
             big_brier,
@@ -827,6 +1106,8 @@ pub fn score_events(
         },
         created_at: now_unix(),
         model: crowd_model.name().to_string(),
+        crowd_mode: mode,
+        crowd_fallbacks: total_fallbacks,
         runs,
         rounds,
         event_count,
@@ -911,7 +1192,14 @@ pub fn render_score_markdown(summary: &ScoreSummary) -> String {
             .map(|r| r.to_string())
             .unwrap_or_else(|| "scenario default".to_string())
     ));
-    out.push_str("- Crowd probabilities come from the final mean view mapped onto the option anchors (0 = first option, 100 = last option), averaged over seeds.\n");
+    match summary.crowd_mode {
+        CrowdMode::Simulation => {
+            out.push_str("- Crowd mode: feed simulation. Probabilities come from each run's final mean view mapped onto the option anchors (0 = first option, 100 = last option), averaged over seeds.\n");
+        }
+        CrowdMode::Poll => {
+            out.push_str(&format!("- Crowd mode: independent agent forecast poll (one prompt per agent; two options use one 0-100 number for the first option, more options use a probability list; clipped log-odds mean). Parse fallbacks: {}.\n", summary.crowd_fallbacks));
+        }
+    }
     out.push_str(&format!("- Events: {}\n", summary.event_count));
     if !summary.notes.trim().is_empty() {
         out.push_str(&format!("- Set notes: {}\n", summary.notes.trim()));
@@ -1046,6 +1334,7 @@ pub fn render_score_markdown(summary: &ScoreSummary) -> String {
     out.push_str("- ECE is computed from pooled predictions; with few events the bins are coarse, so read it with the event count and the per-event table.\n");
     out.push_str("- Repeated seeds are not independent real events. One pair of runs is one sample; use more events and more seeds before trusting small gaps.\n");
     out.push_str("- Option order matters: views are mapped linearly from the first option (0) to the last (100). Shuffled option order can change the mapping for three or more options.\n");
+    out.push_str("- Poll mode asks agents for independent forecasts and pools log-odds. It has no feed dynamics, so it is a comparison baseline for the simulation, not a replacement.\n");
     out.push_str("- The single big agent gets one prompt per event and has no crowd dynamics. It can be stronger or weaker than the crowd.\n");
     out.push_str("- Cost uses --price-in and --price-out (USD per 1M tokens) with approximate tokens (characters / 4). Local browser models and the scripted test backend have no API fee.\n");
     out

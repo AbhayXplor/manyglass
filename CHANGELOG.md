@@ -9,12 +9,14 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 
 ### Added
 
+- Scoring crowd mode `poll`: `manyglass score --mode poll` asks every agent once for an independent probability forecast (JSON schema, optional persona line, no feed) and pools the valid answers with a clipped log-odds mean. Two-option events ask for one 0-100 number for the first option; events with three or more options ask for a probability list. Parse fallbacks are counted per event and in the summary. The default stays `sim` (multi-round feed simulation); poll is a lower-call comparison baseline and a route for hybrid priors.
 - Scoring now uses graded crowd probabilities: each run's final mean view maps linearly onto the ordered option anchors (0 = first option, 100 = last option), averaged over seeds. Previously the crowd probability was the share of runs that landed in each outcome bucket, which was always 0% or 100% with one seed and could not be scored for calibration. Multi-option mapping and ECE bin-edge rounding are unit-tested.
 - `manyglass score` accepts separate big-agent backend flags: `--big-backend`, `--big-provider`, `--big-model`, `--big-base-url`, and `--big-api-key-env`. Omitted big flags inherit the crowd backend, so `--big-model` alone switches only the big model while `--big-backend provider --big-provider google ...` can pair a local small crowd with a cloud big agent.
 - Clean 2026 benchmark set `examples/events-2026.json` with eight binary events, balanced starting views, mixed outcome sides, and rough pre-event base rates. Sources and limits are in `docs/research/events-2026.md`; a validation test enforces the balance and option-side properties.
 
 ### Docs
 
+- M6 small-model research notes (`docs/research/m6-small-models.md`): clean 2026 benchmark for six Ollama models, feed simulation vs single big agent vs base rate, prompt-sensitivity findings, three-model ensemble, independent agent poll mode, and next experiments (scalar forecast, hybrid prior, grounded stance updates).
 - Desktop pivot evaluation (`docs/research/desktop-pivot.md`), decision record 0006 (desktop shell + local runtimes), and V2 live checks (`docs/research/v2-live-checks.md`: Gemini 3.5 Flash-Lite run/fork/chat/score, Gemini 3.8 Flash attempt, Ollama qwen2.5:0.5b run, desktop `--smoke`, rate limits, open items).
 - README, ARCHITECTURE, AGENTS, and ROADMAP updated for the desktop app, local models, and milestone M5.
 - V2 live checks also record the release-workflow verification: draft GitHub Release with Windows, Linux, and macOS binaries, and the downloaded Windows desktop `--smoke` pass.

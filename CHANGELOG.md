@@ -43,6 +43,10 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 - Prompt: removed the JSON template placeholders (`max 15 words`, `max 12 words`, and descriptive placeholders) that small models echoed; the keys are now listed in words only.
 - Template echo filter also covers `a short reason`, `a short message`, and similar placeholder phrases.
 
+### Added
+
+- Web UI run view: feed posts (newest items with author, kind, likes, text) and agent cards (group, start/end view, change, influence) shown under the report for live and saved runs; all text is HTML-escaped.
+
 ### Changed
 
 - Self-consistency wrapper `SelfConsistent<M>`: samples a request N times, keeps the majority action (first sample on a tie) with the median delta, and takes text/target/reason from the median sample. CLI flag `run --samples N` (1 to 10, default 1); cost scales with N.

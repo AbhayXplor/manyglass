@@ -120,6 +120,33 @@ function renderReport(markdown) {
   return out.join("\n");
 }
 
+// Feed posts and agent cards shown under the report for a finished run.
+function renderDetails(result) {
+  if (!result) return "";
+  const agents = result.agents || [];
+  const posts = [...(result.posts || [])].sort((a, b) => b.id - a.id);
+  const shown = posts.slice(0, 40);
+  const feed = shown.length
+    ? shown.map((post) => {
+        const author = agents[post.agent] ? agents[post.agent].name : `agent ${post.agent}`;
+        const kind = post.kind === "post" ? "" : ` (${escapeHtml(post.kind)}${post.parent ? ` #${post.parent}` : ""})`;
+        return `<div class="feed-item"><div class="feed-meta"><strong>${escapeHtml(author)}</strong>${kind} - round ${post.round} - ${post.likes} likes - #${post.id}</div><div>${escapeHtml(post.text)}</div></div>`;
+      }).join("")
+    : `<p class="muted">No posts in this run.</p>`;
+  const more = posts.length > shown.length
+    ? `<p class="muted">Showing the newest ${shown.length} of ${posts.length} feed items.</p>`
+    : "";
+  const cards = agents.length
+    ? `<div class="agent-grid">${agents.map((agent) => {
+        const change = Number(agent.stance_end) - Number(agent.stance_start);
+        const tone = change > 0.5 ? "up" : change < -0.5 ? "down" : "flat";
+        const sign = change >= 0 ? "+" : "";
+        return `<div class="agent-card"><div><strong>${escapeHtml(agent.name)}</strong> <span class="muted">${escapeHtml(agent.group || "general")}</span></div><div class="stance">${Number(agent.stance_start).toFixed(0)} to ${Number(agent.stance_end).toFixed(0)} <span class="${tone}">(${sign}${change.toFixed(1)})</span></div><div class="muted">influence ${Number(agent.influence || 0).toFixed(0)}</div></div>`;
+      }).join("")}</div>`
+    : "";
+  return `<h2>Feed (${posts.length})</h2>${feed}${more}<h2>Agents (${agents.length})</h2>${cards}`;
+}
+
 // ---------------------------------------------------------------- browser worker
 
 async function initGpuStatus() {
@@ -420,7 +447,7 @@ async function watchRun(id) {
       $("live-bar").style.width = "100%";
       $("live-stats").className = "";
       $("live-stats").textContent = "Run finished and saved.";
-      $("report").innerHTML = renderReport(data.report || "");
+      $("report").innerHTML = renderReport(data.report || "") + renderDetails(data.result);
       $("report-card").classList.remove("hidden");
       $("report-card").scrollIntoView({ behavior: "smooth", block: "start" });
       loadRuns().catch(() => {});
@@ -631,7 +658,7 @@ async function loadRuns() {
 
 async function openRun(id) {
   const { data } = await api(`/api/runs/${encodeURIComponent(id)}`);
-  $("saved-report").innerHTML = renderReport(data.report || "");
+  $("saved-report").innerHTML = renderReport(data.report || "") + renderDetails(data.result);
   $("saved-report-card").classList.remove("hidden");
   $("saved-report-card").scrollIntoView({ behavior: "smooth", block: "start" });
 }

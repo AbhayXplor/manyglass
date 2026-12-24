@@ -25,7 +25,7 @@ Milestones are intentionally small. Each one ends with working software, tests, 
 - [x] Live run view: rounds and progress
 - [x] Stronger crowd dynamics (bounded confidence, feed ranking, lenient parsing) after research review
 - [x] Live check of the browser WebGPU worker in a real browser (SmolLM2-360M twice; 1B stalled on the integrated GPU, retest open)
-- [ ] Run view: feed posts and agent cards
+- [x] Run view: feed posts and agent cards
 - [x] Damp model deltas and self-consistency for small models (code + tests; real-model re-measure open)
 
 ## M3 — Many runs and readout

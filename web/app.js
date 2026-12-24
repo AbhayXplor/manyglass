@@ -130,7 +130,8 @@ function renderShares(summary) {
     `<td class="num">${(Number(o.share) * 100).toFixed(0)}%</td>` +
     `<td class="num">${(Number(o.low) * 100).toFixed(0)}% to ${(Number(o.high) * 100).toFixed(0)}%</td></tr>`
   )).join("");
-  return `<div class="report"><h2>Outcome shares (${summary.runs} runs)</h2>` +
+  const runWord = Number(summary.runs) === 1 ? "run" : "runs";
+  return `<div class="report"><h2>Outcome shares (${summary.runs} ${runWord})</h2>` +
     `<table><thead><tr><th>Outcome</th><th>Runs</th><th>Share</th><th>95% range</th></tr></thead>` +
     `<tbody>${rows}</tbody></table>` +
     `<p class="muted">Mean view ${Number(summary.mean_stance_mean).toFixed(1)} +/- ${Number(summary.mean_stance_sd).toFixed(1)} ` +

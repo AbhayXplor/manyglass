@@ -892,9 +892,10 @@ pub fn render_score_markdown(summary: &ScoreSummary) -> String {
     let cost_per_event = |cost: Option<f32>| cost.map(|c| c / total as f32);
 
     out.push_str("## Headline (means over events)\n\n");
+    let seed_word = if summary.runs == 1 { "seed" } else { "seeds" };
     out.push_str(&format!(
-        "| Metric | Crowd ({} seeds) | Single big agent | Base rate |\n|---|---:|---:|---:|\n",
-        summary.runs
+        "| Metric | Crowd ({} {}) | Single big agent | Base rate |\n|---|---:|---:|---:|\n",
+        summary.runs, seed_word
     ));
     out.push_str(&format!(
         "| Brier score (lower is better) | {:.3} | {:.3} | {:.3} |\n",

@@ -517,9 +517,11 @@ fn get_run(state: &Arc<AppState>, id: &str) -> std::result::Result<(u16, Value),
 fn get_scores(state: &Arc<AppState>) -> std::result::Result<(u16, Value), Error> {
     let path = state.data_dir.join("scores.json");
     if !path.exists() {
-        return Err(Error::NotFound(
-            "no scores yet. Run `manyglass score --events examples/events.json --backend ...` first."
-                .into(),
+        return Ok((
+            404,
+            json!({
+                "error": "no scores yet. Run `manyglass score --events examples/events.json --backend ...` first."
+            }),
         ));
     }
     let text = std::fs::read_to_string(&path)?;

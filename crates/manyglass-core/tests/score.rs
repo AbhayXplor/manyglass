@@ -1,9 +1,9 @@
 //! Scoring: metrics, probability parsing, counting, and end-to-end scoring.
 
 use manyglass_core::{
-    brier_score, brier_skill, calibration, log_loss, parse_probabilities, render_score_markdown,
-    score_events, top_choice, CompletionRequest, CompletionResponse, CountingModel, EventCase,
-    EventSet, Model, Result,
+    brier_score, brier_skill, calibration, log_loss, parse_probabilities, parse_scalar_probability,
+    render_score_markdown, score_events, top_choice, CompletionRequest, CompletionResponse,
+    CountingModel, EventCase, EventSet, Model, Result,
 };
 
 const EVENTS_EXAMPLE: &str = include_str!("../../../examples/events.json");
@@ -63,6 +63,36 @@ fn stance_probs_maps_views_to_option_anchors() {
     // Out-of-range views clamp to the ends.
     assert_eq!(manyglass_core::stance_probs(-5.0, 2), vec![1.0, 0.0]);
     assert_eq!(manyglass_core::stance_probs(150.0, 2), vec![0.0, 1.0]);
+}
+
+#[test]
+fn parse_scalar_probability_accepts_common_shapes() {
+    approx(
+        parse_scalar_probability(r#"{"probability":75}"#).unwrap(),
+        0.75,
+        1e-6,
+    );
+    approx(
+        parse_scalar_probability("```json\n{\"prob\": 40}\n```").unwrap(),
+        0.4,
+        1e-6,
+    );
+    approx(
+        parse_scalar_probability(r#"{"probability":0.25}"#).unwrap(),
+        0.25,
+        1e-6,
+    );
+    approx(
+        parse_scalar_probability(r#"{"probability":150}"#).unwrap(),
+        1.0,
+        1e-6,
+    );
+    approx(
+        parse_scalar_probability(r#"{"probability":-5}"#).unwrap(),
+        0.0,
+        1e-6,
+    );
+    assert_eq!(parse_scalar_probability("not json"), None);
 }
 
 #[test]
@@ -558,4 +588,136 @@ fn clean_2026_event_set_is_valid_and_balanced() {
         set.events.iter().any(|e| e.id == "us-house-2026"),
         "US House event present"
     );
+}
+
+#[test]
+fn pool_log_odds_combines_forecasts_and_handles_empty() {
+    let high = vec![0.9, 0.1];
+    let low = vec![0.1, 0.9];
+    let p = manyglass_core::pool_log_odds(&[high.clone(), high.clone(), high, low], 2);
+    approx(p[0], 0.75, 1e-5);
+    approx(p[1], 0.25, 1e-5);
+    assert_eq!(manyglass_core::pool_log_odds(&[], 2), vec![0.5, 0.5]);
+    assert_eq!(
+        manyglass_core::pool_log_odds(&[vec![0.9, 0.1]], 1),
+        vec![1.0]
+    );
+    assert!(manyglass_core::pool_log_odds(&[vec![0.5, 0.5]], 2)
+        .iter()
+        .all(|p| p.is_finite()));
+}
+
+struct PollModel {
+    bad_fourth: bool,
+}
+
+impl Model for PollModel {
+    fn name(&self) -> &str {
+        "fake-poll"
+    }
+    fn complete(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
+        let schema = request
+            .json_schema
+            .as_deref()
+            .expect("poll asks for a schema");
+        assert!(schema.contains("\"probability\""), "{schema}");
+        assert!(
+            request.prompt.contains("from 0 to 100"),
+            "{}",
+            request.prompt
+        );
+        assert!(
+            request.prompt.contains("Target outcome: A"),
+            "{}",
+            request.prompt
+        );
+        let text = if request.prompt.contains("You are A4") {
+            if self.bad_fourth {
+                "not json".to_string()
+            } else {
+                r#"{"probability":10}"#.to_string()
+            }
+        } else {
+            assert!(
+                request.prompt.contains("You are A1 (g).")
+                    || request.prompt.contains("You are A2 (g).")
+                    || request.prompt.contains("You are A3 (g)."),
+                "{}",
+                request.prompt
+            );
+            assert!(request
+                .prompt
+                .contains("Do not say what you want to happen."));
+            r#"{"probability":90}"#.to_string()
+        };
+        Ok(CompletionResponse { text })
+    }
+}
+
+#[test]
+fn score_poll_mode_pools_agent_forecasts_and_counts_fallbacks() {
+    let events = EventSet {
+        name: "Poll set".into(),
+        notes: String::new(),
+        events: vec![scenario_json("event-a", "A", 20.0)],
+    };
+    let big = BigModel {
+        reply: r#"{"probabilities":[0.5,0.5]}"#.into(),
+    };
+
+    // Three agents say [0.9, 0.1], one says [0.1, 0.9]. Log-odds pooling gives
+    // [0.75, 0.25], whatever the seed count.
+    let poll = PollModel { bad_fourth: false };
+    let summary = manyglass_core::score_events_with_mode(
+        &events,
+        &poll,
+        &big,
+        3,
+        None,
+        manyglass_core::CrowdMode::Poll,
+        None,
+        None,
+    )
+    .unwrap();
+    assert_eq!(summary.crowd_mode, manyglass_core::CrowdMode::Poll);
+    assert_eq!(summary.crowd_fallbacks, 0);
+    assert_eq!(summary.runs, 3);
+    let a = &summary.events[0];
+    approx(a.crowd_probs[0], 0.75, 1e-5);
+    approx(a.crowd_probs[1], 0.25, 1e-5);
+    assert_eq!(a.crowd_top.as_deref(), Some("A"));
+    assert!(a.crowd_correct);
+    approx(a.crowd_brier, 0.125, 1e-5);
+    assert_eq!(a.crowd_runs, 1, "seed count is not used by poll mode");
+    assert_eq!(a.crowd_fallbacks, 0);
+    assert_eq!(a.crowd_usage.calls, 4, "one forecast prompt per agent");
+    assert_eq!(a.big_usage.calls, 1);
+    let report = render_score_markdown(&summary);
+    assert!(
+        report.contains("Crowd mode: independent agent forecast poll"),
+        "{report}"
+    );
+    assert!(report.contains("Parse fallbacks: 0"), "{report}");
+
+    // A bad reply is skipped and counted; the three valid [0.9, 0.1] forecasts
+    // pool to [0.9, 0.1].
+    let poll = PollModel { bad_fourth: true };
+    let summary = manyglass_core::score_events_with_mode(
+        &events,
+        &poll,
+        &big,
+        1,
+        None,
+        manyglass_core::CrowdMode::Poll,
+        None,
+        None,
+    )
+    .unwrap();
+    assert_eq!(summary.crowd_fallbacks, 1);
+    let a = &summary.events[0];
+    approx(a.crowd_probs[0], 0.9, 1e-5);
+    approx(a.crowd_probs[1], 0.1, 1e-5);
+    approx(a.crowd_brier, 0.02, 1e-5);
+    assert_eq!(a.crowd_fallbacks, 1);
+    assert!(render_score_markdown(&summary).contains("Parse fallbacks: 1"));
 }

@@ -49,6 +49,8 @@ RUN OPTIONS:
   --agent NAME|INDEX          Chat: agent name or 1-based number (default: 1)
   --message TEXT              Chat: ask one question and exit; without it, chat until exit
   --events FILE               Score: JSON file with dated events and known outcomes
+  --mode sim|poll             Score: crowd mode. sim = multi-round feed simulation (default);
+                              poll = one independent probability forecast per agent, log-odds pooled
   --big-backend KIND          Score: backend for the single big agent (default: same as crowd)
   --big-provider ID           Score: provider for the big agent
   --big-model NAME            Score: model for the big agent (default: same as crowd)
@@ -96,6 +98,7 @@ const VALUE_FLAGS: &[&str] = &[
     "--agent",
     "--message",
     "--events",
+    "--mode",
     "--big-backend",
     "--big-provider",
     "--big-model",
@@ -579,6 +582,15 @@ fn cmd_score(args: &[String]) -> manyglass_core::Result<()> {
             None
         };
     let big_ref: &dyn Model = big_backend.as_deref().unwrap_or(backend.as_ref());
+    let crowd_mode = match flag(args, "--mode").as_deref() {
+        None | Some("sim") => manyglass_core::CrowdMode::Simulation,
+        Some("poll") => manyglass_core::CrowdMode::Poll,
+        Some(other) => {
+            return Err(Error::Invalid(format!(
+                "--mode must be sim or poll, got {other}"
+            )))
+        }
+    };
     let runs = parse_u64(args, "--runs")?.unwrap_or(3);
     if runs == 0 || runs > 50 {
         return Err(Error::Invalid(
@@ -588,12 +600,13 @@ fn cmd_score(args: &[String]) -> manyglass_core::Result<()> {
     let rounds = parse_u64(args, "--rounds")?.map(|r| r.min(u32::MAX as u64) as u32);
     let price_in = parse_f32(args, "--price-in")?;
     let price_out = parse_f32(args, "--price-out")?;
-    let summary = manyglass_core::score_events(
+    let summary = manyglass_core::score_events_with_mode(
         &events,
         backend.as_ref(),
         big_ref,
         runs as u32,
         rounds,
+        crowd_mode,
         price_in,
         price_out,
     )?;

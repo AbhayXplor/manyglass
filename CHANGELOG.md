@@ -12,6 +12,10 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 - Desktop pivot evaluation (`docs/research/desktop-pivot.md`), decision record 0006 (desktop shell + local runtimes), and V2 live checks (`docs/research/v2-live-checks.md`: Gemini 3.5 Flash-Lite run/fork/chat/score, Gemini 3.8 Flash attempt, Ollama qwen2.5:0.5b run, desktop `--smoke`, rate limits, open items).
 - README, ARCHITECTURE, AGENTS, and ROADMAP updated for the desktop app, local models, and milestone M5.
 
+### Changed
+
+- Release builds workflow: a `v*` tag now publishes the CLI and desktop binaries as GitHub Release assets, and a manual run with the optional `release_tag` input attaches them to a draft release for review. Manual runs without a tag still upload workflow artifacts. Release assets do not use the Actions artifact storage quota, which failed the first release run, and they are downloadable from the Releases page.
+
 ### Fixed
 
 - Web UI: the local runtime picker now says "1 model" instead of "1 models" when a runtime has one model.

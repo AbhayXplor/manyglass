@@ -1,0 +1,94 @@
+{
+  "name": "Sample events (four dated events with known outcomes)",
+  "notes": "Small hand-written scenarios for trying the scoring page. Each event happened on the date shown; the scenarios describe only what was known or debated before the outcome. Base rates are rough pre-event reference forecasts, not ground-truth probabilities. This is a demo set, not a benchmark.",
+  "events": [
+    {
+      "id": "brexit-2016",
+      "date": "2016-06-23",
+      "outcome": "Leave",
+      "base_rates": [0.52, 0.48],
+      "base_rate_note": "Final polls put Remain slightly ahead (about 52 to 48). The polls missed the result.",
+      "scenario": {
+        "title": "UK EU membership referendum (23 June 2016)",
+        "seed_text": "On 23 June 2016 the United Kingdom votes in a referendum on whether to stay in the European Union or leave. Polls are close, the campaign has argued about the economy, trade and immigration, and both sides disagree about what leaving would mean for jobs, borders and trade.",
+        "question": "Will the UK vote to Remain in the European Union or to Leave?",
+        "options": ["Remain", "Leave"],
+        "rounds": 2,
+        "agents": [
+          { "name": "Oliver", "group": "small business owners", "bio": "Runs a family shop and worries that leaving would add paperwork and costs for imports from Europe.", "stance": 62, "activity": 1.0, "follows": [1, 2] },
+          { "name": "Priya", "group": "young professionals", "bio": "Works in a city office and values the right to live and work in other EU countries.", "stance": 70, "activity": 1.0, "follows": [0, 3] },
+          { "name": "Gareth", "group": "retired voters", "bio": "Voted in 1975 and wants the country to run its own laws and borders again.", "stance": 30, "activity": 1.0, "follows": [4, 5] },
+          { "name": "Amelia", "group": "health workers", "bio": "Nurse who worries about staff shortages and the funding of public services.", "stance": 58, "activity": 1.0, "follows": [1, 4] },
+          { "name": "Derek", "group": "retired voters", "bio": "Believes the union has changed a lot since the 1970s and that decisions should be made closer to home.", "stance": 35, "activity": 1.0, "follows": [2, 5] },
+          { "name": "Sofia", "group": "students", "bio": "Exchange student who reads both sides and thinks the economic risk of leaving is too high.", "stance": 66, "activity": 1.0, "follows": [0, 3] }
+        ]
+      }
+    },
+    {
+      "id": "uk-ge-2024",
+      "date": "2024-07-04",
+      "outcome": "Labour Party wins most seats",
+      "base_rates": [0.05, 0.95],
+      "base_rate_note": "Polls through the campaign showed Labour far ahead; the base rate treats a Labour win as the heavy favourite.",
+      "scenario": {
+        "title": "UK general election (4 July 2024)",
+        "seed_text": "On 4 July 2024 the United Kingdom holds a general election. The Conservative Party has governed for 14 years. Opinion polls through the campaign show Labour well ahead, while smaller parties argue over tax, housing, the health service and public spending. Seats are decided in each constituency.",
+        "question": "Which party wins the most seats in the UK general election?",
+        "options": ["Conservative Party wins most seats", "Labour Party wins most seats"],
+        "rounds": 2,
+        "agents": [
+          { "name": "Hannah", "group": "public sector workers", "bio": "Teacher who thinks the health service and schools need a change of government.", "stance": 72, "activity": 1.0, "follows": [1, 2] },
+          { "name": "Martin", "group": "small business owners", "bio": "Cares about tax and believes the Conservative record on the economy deserves another term.", "stance": 28, "activity": 1.0, "follows": [3, 4] },
+          { "name": "Yusuf", "group": "students", "bio": "First-time voter focused on housing costs and public transport.", "stance": 68, "activity": 1.0, "follows": [0, 5] },
+          { "name": "Claire", "group": "retired voters", "bio": "Traditional Conservative voter who is unsure because of the chaos in recent years.", "stance": 42, "activity": 1.0, "follows": [1, 4] },
+          { "name": "David", "group": "small business owners", "bio": "Thinks the polls are usually right about big leads and expects a Labour win.", "stance": 58, "activity": 1.0, "follows": [2, 3] },
+          { "name": "Aisha", "group": "public sector workers", "bio": "Nurse who wants better pay and staffing and reads the polls closely.", "stance": 65, "activity": 1.0, "follows": [0, 4] }
+        ]
+      }
+    },
+    {
+      "id": "wc-2022-final",
+      "date": "2022-12-18",
+      "outcome": "Argentina",
+      "base_rates": [0.5, 0.5],
+      "base_rate_note": "Bookmakers priced the final close to even before kickoff.",
+      "scenario": {
+        "title": "FIFA World Cup final (18 December 2022)",
+        "seed_text": "On 18 December 2022 France play Argentina in the FIFA World Cup final in Qatar. Both teams are unbeaten in the tournament. Argentina are led by Lionel Messi in what may be his last World Cup match. France try to become the first team to win back-to-back World Cups since Brazil in 1962. Fans and pundits see a close game.",
+        "question": "Which team wins the FIFA World Cup final?",
+        "options": ["France", "Argentina"],
+        "rounds": 2,
+        "agents": [
+          { "name": "Lucia", "group": "Argentina fans", "bio": "Watches every match and thinks Messi will finally lift the trophy.", "stance": 70, "activity": 1.0, "follows": [1, 2] },
+          { "name": "Camille", "group": "France fans", "bio": "Believes France have the deeper squad and that Mbappe can decide any match.", "stance": 30, "activity": 1.0, "follows": [0, 3] },
+          { "name": "Tariq", "group": "neutral fans", "bio": "Neutral viewer who thinks the game is too close to call and expects extra time.", "stance": 52, "activity": 1.0, "follows": [0, 4] },
+          { "name": "Marco", "group": "France fans", "bio": "Thinks the holders know how to win finals and will hold their nerve.", "stance": 28, "activity": 1.0, "follows": [1, 4] },
+          { "name": "Rosa", "group": "neutral fans", "bio": "Reads previews and thinks Argentina have looked slightly better in the knockouts.", "stance": 56, "activity": 1.0, "follows": [0, 5] },
+          { "name": "Emma", "group": "Argentina fans", "bio": "Wears the shirt and believes the crowd support will lift Argentina.", "stance": 74, "activity": 1.0, "follows": [2, 4] }
+        ]
+      }
+    },
+    {
+      "id": "ucl-2023-final",
+      "date": "2023-06-10",
+      "outcome": "Manchester City",
+      "base_rates": [0.3, 0.7],
+      "base_rate_note": "Bookmakers made Manchester City clear favourites before kickoff.",
+      "scenario": {
+        "title": "UEFA Champions League final (10 June 2023)",
+        "seed_text": "On 10 June 2023 Manchester City play Inter Milan in the UEFA Champions League final in Istanbul. Manchester City are seeking their first Champions League trophy and have won the English league and cup. Inter Milan are unbeaten in the knockouts and are seen as dangerous underdogs with a strong defence. Both sides say they expect a tight final.",
+        "question": "Which team wins the UEFA Champions League final?",
+        "options": ["Inter Milan", "Manchester City"],
+        "rounds": 2,
+        "agents": [
+          { "name": "Jack", "group": "City fans", "bio": "Thinks City's squad and form make them strong favourites.", "stance": 70, "activity": 1.0, "follows": [1, 2] },
+          { "name": "Giulia", "group": "Inter fans", "bio": "Believes Inter's defence can frustrate City and that finals are often tight.", "stance": 32, "activity": 1.0, "follows": [0, 3] },
+          { "name": "Noah", "group": "neutral fans", "bio": "Neutral who thinks City will win but not by much.", "stance": 58, "activity": 1.0, "follows": [0, 4] },
+          { "name": "Paolo", "group": "Inter fans", "bio": "Points out that Inter beat strong teams on the way to the final.", "stance": 30, "activity": 1.0, "follows": [1, 5] },
+          { "name": "Liam", "group": "City fans", "bio": "Watches every match and thinks City score at least once in every big game.", "stance": 74, "activity": 1.0, "follows": [2, 3] },
+          { "name": "Elena", "group": "neutral fans", "bio": "Thinks the favourites usually win these finals and expects a narrow City win.", "stance": 56, "activity": 1.0, "follows": [0, 2] }
+        ]
+      }
+    }
+  ]
+}

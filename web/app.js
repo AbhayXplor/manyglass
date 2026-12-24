@@ -52,6 +52,7 @@ for (const button of document.querySelectorAll(".tab")) {
       panel.classList.toggle("active", panel.id === `tab-${button.dataset.tab}`);
     }
     if (button.dataset.tab === "runs") loadRuns().catch(() => {});
+    if (button.dataset.tab === "scores") loadScores().catch(() => {});
   });
 }
 
@@ -780,6 +781,20 @@ async function openRun(id) {
 async function deleteRun(id) {
   await api(`/api/runs/${encodeURIComponent(id)}`, { method: "DELETE" });
   await loadRuns();
+}
+
+// ---------------------------------------------------------------- scoring
+
+async function loadScores() {
+  const view = $("scores-view");
+  try {
+    const { data } = await api("/api/scores");
+    view.className = "report";
+    view.innerHTML = renderReport(data.markdown || "");
+  } catch (err) {
+    view.className = "muted";
+    view.textContent = err.message;
+  }
 }
 
 // ---------------------------------------------------------------- start

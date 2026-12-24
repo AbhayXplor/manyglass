@@ -605,3 +605,34 @@ fn chat_endpoint_answers_as_the_chosen_agent() {
     stop.store(true, Ordering::SeqCst);
     worker.join().unwrap();
 }
+
+#[test]
+fn scores_endpoint_returns_404_until_a_score_file_exists_then_serves_it() {
+    let (base, dir) = start_server();
+
+    let (status, body) = call("GET", &format!("{base}/api/scores"), None, false);
+    assert_eq!(status, 404, "{body}");
+    assert!(body.contains("no scores yet"), "{body}");
+
+    let file = json!({
+        "markdown": "# Manyglass score: test\n\n| Brier score | 0.250 |",
+        "summary": { "event_count": 1, "crowd_brier": 0.25 }
+    });
+    std::fs::write(
+        dir.path().join("scores.json"),
+        serde_json::to_string_pretty(&file).unwrap(),
+    )
+    .unwrap();
+
+    let (status, body) = call("GET", &format!("{base}/api/scores"), None, false);
+    assert_eq!(status, 200, "{body}");
+    let value: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(value["summary"]["event_count"], 1);
+    assert!(
+        value["markdown"]
+            .as_str()
+            .unwrap()
+            .contains("Manyglass score: test"),
+        "{body}"
+    );
+}

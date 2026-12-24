@@ -17,6 +17,7 @@ pub mod providers;
 pub mod report;
 pub mod rng;
 pub mod scenario;
+pub mod score;
 pub mod server;
 pub mod store;
 pub mod summary;
@@ -39,6 +40,11 @@ pub use providers::{CloudModel, ProviderPreset, PRESETS};
 pub use report::{render_markdown, render_multi_markdown};
 pub use rng::Rng;
 pub use scenario::{AgentSpec, Entity, KnowledgeMap, Relation, Scenario};
+pub use score::{
+    brier_score, brier_skill, calibration, log_loss, parse_probabilities, render_score_markdown,
+    score_events, top_choice, Calibration, CalibrationBin, CountingModel, EventCase, EventScore,
+    EventSet, ScoreFile, ScoreSummary, Usage, CALIBRATION_BINS, LOG_FLOOR,
+};
 pub use server::{serve, serve_loop, AppState, StaticFile};
 pub use store::Store;
 pub use summary::{

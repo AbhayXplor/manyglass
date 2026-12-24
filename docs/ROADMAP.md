@@ -37,10 +37,10 @@ Milestones are intentionally small. Each one ends with working software, tests, 
 - [x] Chat with any agent
 
 ## M4 — Scoring page
-- [ ] Import dated events with known outcomes
-- [ ] Score crowd runs vs single big agent vs base rate
-- [ ] Brier score, calibration, cost per run, time per run
-- [ ] Public results page in the UI
+- [x] Import dated events with known outcomes
+- [x] Score crowd runs vs single big agent vs base rate
+- [x] Brier score, calibration, cost per run, time per run
+- [x] Public results page in the UI
 
 ## Later (not committed)
 - Desktop shell (Tauri) and tiny Rust helper for weak GPUs

@@ -55,6 +55,16 @@ impl<T: Model + ?Sized> Model for Box<T> {
     }
 }
 
+impl<T: Model + ?Sized> Model for &T {
+    fn name(&self) -> &str {
+        (**self).name()
+    }
+
+    fn complete(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
+        (**self).complete(request)
+    }
+}
+
 fn fnv1a(bytes: &[u8]) -> u64 {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in bytes {

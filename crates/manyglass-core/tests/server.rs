@@ -685,9 +685,25 @@ fn scores_api_runs_scoring_through_the_worker_and_saves() {
     assert_eq!(value["summary"]["runs"], 1);
     let event = &value["summary"]["events"][0];
     assert_eq!(event["outcome_index"], 1);
-    assert_eq!(event["crowd_probs"], json!([0.0, 1.0]));
+    let crowd_probs = event["crowd_probs"].as_array().unwrap();
+    assert_eq!(crowd_probs.len(), 2);
+    let p0 = crowd_probs[0].as_f64().unwrap();
+    let p1 = crowd_probs[1].as_f64().unwrap();
+    assert!(
+        (p0 + p1 - 1.0).abs() < 1e-4,
+        "crowd probs sum to 1: {p0}, {p1}"
+    );
+    assert!(
+        p0 > 0.0 && p0 < 0.5,
+        "view near 80 means a graded chance: {p0}"
+    );
+    assert!(
+        p1 > 0.5 && p1 < 1.0,
+        "view near 80 means a graded chance: {p1}"
+    );
     assert_eq!(event["crowd_correct"], true);
-    assert_eq!(event["crowd_brier"], 0.0);
+    assert!(event["crowd_brier"].as_f64().unwrap() > 0.0);
+    assert!(event["crowd_brier"].as_f64().unwrap() < 0.2);
     assert_eq!(event["big_probs"], json!([0.25, 0.75]));
     assert_eq!(event["big_fallback"], false);
     assert_eq!(event["big_brier"], 0.125);
@@ -704,9 +720,11 @@ fn scores_api_runs_scoring_through_the_worker_and_saves() {
     let (status, saved) = call("GET", &format!("{base}/api/scores"), None, false);
     assert_eq!(status, 200, "{saved}");
     let saved_value: Value = serde_json::from_str(&saved).unwrap();
-    assert_eq!(
-        saved_value["summary"]["crowd_brier"],
-        value["summary"]["crowd_brier"]
+    let saved_brier = saved_value["summary"]["crowd_brier"].as_f64().unwrap();
+    let live_brier = value["summary"]["crowd_brier"].as_f64().unwrap();
+    assert!(
+        (saved_brier - live_brier).abs() < 1e-6,
+        "saved score matches the live score"
     );
     assert!(saved_value["markdown"]
         .as_str()

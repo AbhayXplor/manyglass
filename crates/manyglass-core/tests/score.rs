@@ -39,6 +39,33 @@ fn metric_formulas_match_hand_values() {
 }
 
 #[test]
+fn stance_probs_maps_views_to_option_anchors() {
+    assert_eq!(manyglass_core::stance_probs(0.0, 2), vec![1.0, 0.0]);
+    assert_eq!(manyglass_core::stance_probs(100.0, 2), vec![0.0, 1.0]);
+    let p = manyglass_core::stance_probs(80.0, 2);
+    approx(p[0], 0.2, 1e-6);
+    approx(p[1], 0.8, 1e-6);
+    let p = manyglass_core::stance_probs(50.0, 2);
+    approx(p[0], 0.5, 1e-6);
+    approx(p[1], 0.5, 1e-6);
+
+    // Three options sit at anchors 0, 50, 100.
+    let p = manyglass_core::stance_probs(25.0, 3);
+    approx(p[0], 0.5, 1e-6);
+    approx(p[1], 0.5, 1e-6);
+    approx(p[2], 0.0, 1e-6);
+    let p = manyglass_core::stance_probs(60.0, 3);
+    approx(p[0], 0.0, 1e-6);
+    approx(p[1], 0.8, 1e-6);
+    approx(p[2], 0.2, 1e-6);
+    assert_eq!(manyglass_core::stance_probs(42.0, 1), vec![1.0]);
+    assert!(manyglass_core::stance_probs(42.0, 0).is_empty());
+    // Out-of-range views clamp to the ends.
+    assert_eq!(manyglass_core::stance_probs(-5.0, 2), vec![1.0, 0.0]);
+    assert_eq!(manyglass_core::stance_probs(150.0, 2), vec![0.0, 1.0]);
+}
+
+#[test]
 fn calibration_bins_and_ece_match_hand_values() {
     // 0.1 -> bin 0 (0-0.2), predicted 0.1, observed 0.
     // 0.9 -> bin 4 (0.8-1.0), count 2, mean 0.9, observed 1/2.
@@ -229,14 +256,16 @@ fn score_events_end_to_end_with_fake_models() {
     assert_eq!(summary.model, "fake-crowd");
     assert_eq!(summary.runs, 2);
 
-    // Event A: outcome index 0, crowd probs [1, 0].
+    // Event A: outcome index 0, agents stay at view 20 -> probs [0.8, 0.2].
     let a = &summary.events[0];
     assert_eq!(a.outcome_index, 0);
-    assert_eq!(a.crowd_probs, vec![1.0, 0.0]);
+    let p = &a.crowd_probs;
+    approx(p[0], 0.8, 1e-6);
+    approx(p[1], 0.2, 1e-6);
     assert_eq!(a.crowd_top.as_deref(), Some("A"));
     assert!(a.crowd_correct);
-    approx(a.crowd_brier, 0.0, 1e-6);
-    approx(a.crowd_log_loss, 0.0, 1e-6);
+    approx(a.crowd_brier, 0.08, 1e-5);
+    approx(a.crowd_log_loss, -0.8_f32.ln(), 1e-5);
     assert_eq!(a.big_probs, vec![0.2, 0.8]);
     assert_eq!(a.big_top.as_deref(), Some("B"));
     assert!(!a.big_correct);
@@ -246,21 +275,23 @@ fn score_events_end_to_end_with_fake_models() {
     approx(a.big_brier, 1.28, 1e-5);
     approx(a.big_log_loss, -0.2_f32.ln(), 1e-5);
     approx(a.base_brier, 0.5, 1e-6);
-    assert_eq!(a.crowd_skill, Some(1.0));
+    approx(a.crowd_skill.unwrap(), 0.84, 1e-5);
     approx(a.big_skill.unwrap(), 1.0 - 1.28 / 0.5, 1e-5);
     assert_eq!(a.crowd_runs, 2);
     // 4 agents * 1 round * 2 seeds = 8 crowd calls; 1 big call.
     assert_eq!(a.crowd_usage.calls, 8);
     assert_eq!(a.big_usage.calls, 1);
 
-    // Event B: outcome index 0, crowd picks B, so crowd Brier is 2.0.
+    // Event B: outcome index 0, agents stay at view 80 -> probs [0.2, 0.8].
     let b = &summary.events[1];
     assert_eq!(b.outcome_index, 0);
-    assert_eq!(b.crowd_probs, vec![0.0, 1.0]);
+    let p = &b.crowd_probs;
+    approx(p[0], 0.2, 1e-6);
+    approx(p[1], 0.8, 1e-6);
     assert_eq!(b.crowd_top.as_deref(), Some("B"));
     assert!(!b.crowd_correct);
-    approx(b.crowd_brier, 2.0, 1e-6);
-    approx(b.crowd_log_loss, -manyglass_core::LOG_FLOOR.ln(), 1e-4);
+    approx(b.crowd_brier, 1.28, 1e-5);
+    approx(b.crowd_log_loss, -0.2_f32.ln(), 1e-5);
     assert_eq!(b.big_top.as_deref(), Some("B"));
     assert!(!b.big_correct);
     assert!(
@@ -269,30 +300,30 @@ fn score_events_end_to_end_with_fake_models() {
     );
     approx(b.big_brier, 1.28, 1e-5);
     approx(b.big_log_loss, -0.2_f32.ln(), 1e-5);
-    approx(b.crowd_skill.unwrap(), 1.0 - 2.0 / 0.5, 1e-5);
+    approx(b.crowd_skill.unwrap(), 1.0 - 1.28 / 0.5, 1e-5);
     approx(b.big_skill.unwrap(), 1.0 - 1.28 / 0.5, 1e-5);
 
     // Means over the two events.
-    approx(summary.crowd_brier, 1.0, 1e-5);
+    approx(summary.crowd_brier, 0.68, 1e-5);
     approx(summary.big_brier, 1.28, 1e-5);
     approx(summary.base_brier, 0.5, 1e-6);
     approx(
         summary.crowd_log_loss,
-        -manyglass_core::LOG_FLOOR.ln() / 2.0,
-        1e-4,
+        (-0.8_f32.ln() - 0.2_f32.ln()) / 2.0,
+        1e-5,
     );
     approx(summary.big_log_loss, -0.2_f32.ln(), 1e-5);
     approx(summary.base_log_loss, 0.5_f32.ln().abs(), 1e-5);
     approx(summary.crowd_accuracy, 0.5, 1e-6);
     approx(summary.big_accuracy, 0.0, 1e-6);
     approx(summary.base_accuracy, 1.0, 1e-6);
-    approx(summary.crowd_skill.unwrap(), -1.0, 1e-5);
+    approx(summary.crowd_skill.unwrap(), -0.36, 1e-5);
     approx(summary.big_skill.unwrap(), -1.56, 1e-5);
 
-    // Calibration: the crowd is always extreme (0% or 100%), so its pooled
-    // reliability is 50% observed at both ends -> ECE 0.5. The big agent sits
-    // at 20%/80% and is wrong on both events -> ECE 0.8.
-    approx(summary.crowd_calibration.ece, 0.5, 1e-6);
+    // Calibration: the crowd gives 0.2 and 0.8, each observed half the time,
+    // so both bins are off by 0.3 -> ECE 0.3. The big agent sits at 20%/80%
+    // and is wrong on both events -> ECE 0.8.
+    approx(summary.crowd_calibration.ece, 0.3, 1e-6);
     assert_eq!(summary.crowd_calibration.points, 4);
     approx(summary.big_calibration.ece, 0.8, 1e-5);
     assert_eq!(summary.big_calibration.points, 4);
@@ -315,7 +346,7 @@ fn score_events_end_to_end_with_fake_models() {
         "{report}"
     );
     assert!(
-        report.contains("| Brier score (lower is better) | 1.000 | 1.280 | 0.500 |"),
+        report.contains("| Brier score (lower is better) | 0.680 | 1.280 | 0.500 |"),
         "{report}"
     );
     assert!(
@@ -323,13 +354,13 @@ fn score_events_end_to_end_with_fake_models() {
         "{report}"
     );
     assert!(
-        report.contains("| Brier skill vs base rate | -100.0% | -156.0% | - |"),
+        report.contains("| Brier skill vs base rate | -36.0% | -156.0% | - |"),
         "{report}"
     );
-    assert!(report.contains("Crowd ECE: 0.500"), "{report}");
+    assert!(report.contains("Crowd ECE: 0.300"), "{report}");
     assert!(report.contains("Big agent ECE: 0.800"), "{report}");
     assert!(
-        report.contains("| event-a | 2024-01-01 | A | A | 0.000 | B | 1.280 | 0.500 |"),
+        report.contains("| event-a | 2024-01-01 | A | A | 0.080 | B | 1.280 | 0.500 |"),
         "{report}"
     );
     assert!(report.contains("## Caveats"), "{report}");
@@ -472,4 +503,59 @@ fn shipped_example_event_set_is_valid() {
     let bundled = manyglass_core::example_event_set().unwrap();
     assert_eq!(bundled.events.len(), 4);
     assert!(manyglass_core::EXAMPLE_EVENTS_JSON.contains("brexit-2016"));
+}
+
+#[test]
+fn clean_2026_event_set_is_valid_and_balanced() {
+    let text = include_str!("../../../examples/events-2026.json");
+    let set: EventSet = serde_json::from_str(text).unwrap();
+    set.validate().unwrap();
+    assert_eq!(set.events.len(), 8, "eight 2026 events");
+
+    let mut first_option = 0;
+    let mut last_option = 0;
+    let mut last_stance_winners = 0;
+    for event in &set.events {
+        assert_eq!(event.date.len(), 10, "{} date is YYYY-MM-DD", event.id);
+        assert!(event.base_rates.is_some(), "{} has base rates", event.id);
+        assert_eq!(
+            event.scenario.options.len(),
+            2,
+            "{} uses two options so the view scale is direct",
+            event.id
+        );
+        let outcome_idx = event
+            .scenario
+            .options
+            .iter()
+            .position(|o| o == &event.outcome)
+            .unwrap();
+        if outcome_idx == 0 {
+            first_option += 1;
+        } else {
+            last_option += 1;
+        }
+        // Starting views should not leak the outcome: keep every starting mean
+        // close to the middle of the scale.
+        let mean = event.scenario.agents.iter().map(|a| a.stance).sum::<f32>()
+            / event.scenario.agents.len() as f32;
+        assert!(
+            (45.0..=55.0).contains(&mean),
+            "{} starting mean {mean:.1} should be near 50",
+            event.id
+        );
+        if outcome_idx == 1 {
+            last_stance_winners += 1;
+        }
+        assert!(event.scenario.agents.len() >= 6);
+    }
+    assert!(
+        first_option >= 3 && last_option >= 3,
+        "winners on both sides of the scale"
+    );
+    assert!(last_stance_winners >= 3);
+    assert!(
+        set.events.iter().any(|e| e.id == "us-house-2026"),
+        "US House event present"
+    );
 }

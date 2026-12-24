@@ -508,6 +508,7 @@ mod tests {
             prompt: "hello".into(),
             max_tokens: 100,
             temperature: 0.5,
+            json_schema: None,
         }
     }
 

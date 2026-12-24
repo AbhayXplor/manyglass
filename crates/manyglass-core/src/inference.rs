@@ -22,6 +22,10 @@ pub struct CompletionRequest {
     pub max_tokens: u32,
     /// Sampling temperature.
     pub temperature: f32,
+    /// Optional JSON Schema the reply should match. Backends that support
+    /// constrained decoding (the browser WebGPU worker) enforce it; other
+    /// backends ignore it.
+    pub json_schema: Option<String>,
 }
 
 /// One reply from a model.
@@ -245,6 +249,7 @@ mod tests {
             prompt: "YOUR VIEW: 40 (0 = against)\n\nFEED:\n[#2] Ana (view 70): We should do it.\n\nTASK: ...".into(),
             max_tokens: 100,
             temperature: 0.7,
+            json_schema: None,
         };
         let model = ScriptedModel;
         let a = model.complete(&request).unwrap().text;

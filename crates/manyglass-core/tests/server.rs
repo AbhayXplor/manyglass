@@ -57,11 +57,16 @@ fn spawn_fake_worker(base: String, stop: Arc<AtomicBool>) -> thread::JoinHandle<
                 continue;
             }
             let job: InferJob = serde_json::from_str(&body).unwrap();
+            assert!(
+                job.json_schema.is_some(),
+                "browser jobs carry the action schema"
+            );
             let request = CompletionRequest {
                 system: job.system,
                 prompt: job.prompt,
                 max_tokens: job.max_tokens,
                 temperature: job.temperature,
+                json_schema: job.json_schema,
             };
             let text = scripted.complete(&request).unwrap().text;
             let payload = json!({ "id": job.id, "text": text }).to_string();

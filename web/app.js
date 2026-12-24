@@ -173,6 +173,7 @@ async function startWorker() {
     });
     state.workerModel = modelId;
     state.workerOn = true;
+    state.grammarOn = true;
     $("worker-bar").style.width = "100%";
     setWorkerUi(true, `Worker ready on ${modelId}. Waiting for prompts from the server...`);
     runWorkerLoop();
@@ -217,7 +218,7 @@ async function runWorkerLoop() {
       const engine = state.engine;
       if (!engine) throw new Error("the model is not loaded");
       const extra = /Qwen3/.test(state.workerModel || "") ? { extra_body: { enable_thinking: false } } : {};
-      const reply = await engine.chat.completions.create({
+      const request = {
         messages: [
           { role: "system", content: job.system },
           { role: "user", content: job.prompt },
@@ -226,7 +227,25 @@ async function runWorkerLoop() {
         max_tokens: job.max_tokens,
         stream: false,
         ...extra,
-      });
+      };
+      let reply;
+      if (job.json_schema && state.grammarOn) {
+        // Grammar-constrained decoding: WebLLM masks tokens that do not fit the
+        // action schema, so weak models cannot break the JSON shape.
+        try {
+          reply = await engine.chat.completions.create({
+            ...request,
+            response_format: { type: "json_object", schema: job.json_schema },
+          });
+        } catch {
+          // Some builds or models cannot compile the grammar. Fall back to the
+          // plain prompt so the run still finishes.
+          state.grammarOn = false;
+          reply = await engine.chat.completions.create(request);
+        }
+      } else {
+        reply = await engine.chat.completions.create(request);
+      }
       let text = reply && reply.choices && reply.choices[0] && reply.choices[0].message
         ? reply.choices[0].message.content || ""
         : "";
@@ -239,7 +258,7 @@ async function runWorkerLoop() {
       await api("/api/worker/result", { method: "POST", body: payload });
       done += 1;
       if (state.workerOn) {
-        $("worker-status").textContent = `Worker ready on ${state.workerModel}. Answered ${done} prompts so far.`;
+        $("worker-status").textContent = `Worker ready on ${state.workerModel}. JSON schema: ${state.grammarOn ? "on" : "off"}. Answered ${done} prompts so far.`;
       }
     } catch {
       // The server may have stopped; the job times out on its side.

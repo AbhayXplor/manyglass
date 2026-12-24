@@ -43,6 +43,10 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 - Prompt: removed the JSON template placeholders (`max 15 words`, `max 12 words`, and descriptive placeholders) that small models echoed; the keys are now listed in words only.
 - Template echo filter also covers `a short reason`, `a short message`, and similar placeholder phrases.
 
+### Changed
+
+- Model-chosen view changes are damped by `MODEL_DELTA_SCALE` (0.5): one action moves an agent by at most +/-7.5 from the model delta, before the social pull.
+
 <!--
 Add entries under Unreleased as you work:
 

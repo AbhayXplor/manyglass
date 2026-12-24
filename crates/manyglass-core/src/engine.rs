@@ -55,6 +55,11 @@ pub const SOCIAL_PULL: f32 = 0.25;
 pub const CONFIDENCE_SIGMA: f32 = 30.0;
 /// Reach keeps this share of its value each round, so influence tracks recent attention.
 pub const REACH_DECAY: f32 = 0.8;
+/// Share of the model's chosen view change that is applied per action.
+///
+/// Small models often pick the full -15..+15 range on a single like or post.
+/// Halving keeps one turn to at most -7.5..+7.5 and limits herding.
+pub const MODEL_DELTA_SCALE: f32 = 0.5;
 
 /// Pull toward the author's view from one engagement action.
 ///
@@ -331,7 +336,7 @@ pub fn simulate_with_progress(
             let applied_delta = if record.kind == "ignore" {
                 0.0
             } else {
-                let model_delta = raw.delta.clamp(-15.0, 15.0);
+                let model_delta = raw.delta.clamp(-15.0, 15.0) * MODEL_DELTA_SCALE;
                 let pull = match target_author {
                     Some(author) if author != agent_idx => social_pull(
                         &record.kind,

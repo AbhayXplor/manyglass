@@ -42,7 +42,19 @@ Milestones are intentionally small. Each one ends with working software, tests, 
 - [x] Brier score, calibration, cost per run, time per run
 - [x] Public results page in the UI
 
+## M5 — Desktop and local models
+- [x] Desktop pivot evaluation and decision record (`docs/research/desktop-pivot.md`, decision 0006)
+- [x] Hardened Google Gemini backend: header auth, multi-part/thought parsing, structured output, 429/5xx retries
+- [x] Local model backend: Ollama, llama.cpp, and LM Studio over loopback OpenAI-compatible endpoints (CLI, server, UI)
+- [x] Desktop shell (`desktop/`, tao + wry): native window, ephemeral local server, app-data folder, `--smoke` self-test
+- [x] Desktop CI (Windows build/tests/size, Linux WebKitGTK check) and release-build workflow (Windows, Linux, macOS)
+- [x] Live checks with Gemini 3.5 Flash-Lite (run, chat, fork, score), Ollama qwen2.5:0.5b, and the desktop `--smoke`
+- [ ] Google thinking-model output headroom (gemini-3.8-flash returned a cut-off reply; follow-up issue)
+
 ## Later (not committed)
-- Desktop shell (Tauri) and tiny Rust helper for weak GPUs
+- Mobile apps (Tauri 2 wrapper around the same UI and API)
+- Installers, code signing, and auto-update for the desktop app
+- In-app model manager (download a local runtime and model)
+- WebLLM inside the desktop webview (WebGPU adapter is present on Windows)
 - Extra languages
 - Domain packs (PR, policy, product launches)

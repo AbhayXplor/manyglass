@@ -4,9 +4,9 @@
 
 Manyglass is a local-first **scenario sandbox**. Give it a scenario or a document, and it grows a small simulated crowd of AI agents. The agents read, post, reply, like, and change their minds over many rounds. Run the same scenario many times and you get a range of likely outcomes, not one story.
 
-Small on purpose: the engine is a single small Rust binary. The crowd runs on small models in your browser over WebGPU. Key agents, seed research, and the report can use a bigger local model or any cloud model you connect with your own key (BYOK). No Docker. No database server. No 100+ GB install.
+Small on purpose: the engine is a single small Rust binary, and the same UI runs in a native desktop window (`manyglass-desktop`) or in a browser tab. The crowd runs on small models through a local runtime (Ollama, LM Studio, llama.cpp) or in the browser over WebGPU. Key agents, seed research, and the report can use a bigger local model or any cloud model you connect with your own key (BYOK). No Docker. No database server. No 100+ GB install.
 
-**Status:** V1 base plan (milestones M0–M4) is built and tested locally. See [docs/ROADMAP.md](docs/ROADMAP.md); real-model checks and open limits are in [docs/research/v1-live-checks.md](docs/research/v1-live-checks.md).
+**Status:** V1 (milestones M0–M4) is built and tested locally. V2 (milestone M5) adds a native desktop app, local model runtimes (Ollama, LM Studio, llama.cpp), and a hardened Gemini backend. See [docs/ROADMAP.md](docs/ROADMAP.md); real-model checks and open limits are in [docs/research/v1-live-checks.md](docs/research/v1-live-checks.md) and [docs/research/v2-live-checks.md](docs/research/v2-live-checks.md), and the desktop evaluation in [docs/research/desktop-pivot.md](docs/research/desktop-pivot.md).
 
 ---
 
@@ -17,7 +17,7 @@ Tools like MiroFish and MiroShark proved the idea: a simulated crowd can help yo
 | Problem today | Manyglass answer |
 |---|---|
 | 100+ GB downloads (Docker images, graph servers, many model caches) | One small Rust binary, one compact local data file, and only the model you choose to download |
-| Cloud-only crowd models: slow, costly, limited by rate limits | Small models (about 0.5–1B) run locally in the browser on WebGPU |
+| Cloud-only crowd models: slow, costly, limited by rate limits | Small models (about 0.5–1B) run locally: in the desktop app through a local runtime, or in the browser on WebGPU |
 | One run, one story | Every scenario can run many times (seeds) to show a range and probabilities |
 | Hard to set up cloud providers | BYOK with provider presets: pick a provider, paste a key, pick a model |
 | Forecasts with no check against reality | A scoring page that tests the crowd against real past events |
@@ -42,10 +42,11 @@ Seed  ->  Map  ->  Crowd  ->  Rounds  ->  Many runs  ->  Readout
 5. **Many runs.** The same scenario runs several times with different random seeds. Outcomes are counted, not guessed.
 6. **Readout.** A report shows likely outcomes with probabilities, a timeline, the groups that swing the result, agent quotes, and a confidence note. You can also chat with any agent.
 
-## What V1 includes
+## What is included
 
 - **Engine and store**: deterministic Rust round loop, one SQLite file, one binary. No Node, Python, Docker, or database server at runtime.
-- **Real models**: browser WebGPU worker (WebLLM, small models) and BYOK cloud providers (OpenAI-compatible, Anthropic, Google). Keys are stored locally in `data/keys.json`.
+- **Desktop app**: `manyglass-desktop` opens a native window (WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux) on the same embedded UI and local API, keeps data in the OS app-data folder, and has a `--smoke` self-test. See [Desktop app](#desktop-app).
+- **Real models**: local runtimes with no key (Ollama, LM Studio, llama.cpp, auto-detected on localhost), the browser WebGPU worker (WebLLM, small models), and BYOK cloud providers (OpenAI-compatible, Anthropic, Google). Keys are stored locally in `data/keys.json` or the desktop app-data folder.
 - **Many runs**: `--runs N` runs seeds `S..S+N-1` and reports outcome shares with 95% Wilson ranges, mean-view spread, per-seed rows, quotes, and a confidence note. The web UI has the same view and a share table.
 - **Counterfactual fork**: `manyglass fork <run-id> --at-round K --event "TEXT"` replays the stored run with the same seed and one injected event, saves the fork run, and prints a timeline and agent comparison.
 - **Chat with an agent**: `manyglass chat <run-id> --agent NAME --message "..."` (or the **Ask an agent** box under a report) answers as one agent from its own record in that run.
@@ -58,10 +59,10 @@ Design notes and limits: [docs/research/methods.md](docs/research/methods.md), [
 | Part | Choice | Why |
 |---|---|---|
 | Engine | **Rust** workspace (`manyglass-core` library + `manyglass` binary) | Tiny binary, fast, deterministic, one language for CLI and server |
-| Crowd models | Small local models in the browser over **WebGPU** (WebLLM) | No install, no API cost, private |
-| Big models | Local (2–4B) or **BYOK** cloud providers | Only for key agents, research, and the report |
+| Crowd models | Small local models through **Ollama, LM Studio, or llama.cpp** (no key), or in the browser over **WebGPU** (WebLLM) | No API cost, private |
+| Big models | Local (2–4B or larger) or **BYOK** cloud providers | Only for key agents, research, and the report |
 | Storage | One compact local file (SQLite); runs can be exported and deleted | Small, inspectable, portable |
-| Interface | CLI plus a local web UI served by the binary | Browser UI. Optional local helper later |
+| Interface | CLI, local web UI served by the binary, and a native desktop shell (`desktop/`, tao + wry) | Same UI and API everywhere; desktop window needs no browser tab |
 | Evaluation | Replay tests on real, dated events | We show accuracy, cost, and time |
 
 Full details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -112,15 +113,41 @@ Open <http://127.0.0.1:8787>. The binary embeds the UI, so there is no Node buil
 
 The server binds to `127.0.0.1` only. API calls that change state need the `X-Manyglass` header, so other web pages cannot start runs or touch keys.
 
+## Desktop app
+
+`manyglass-desktop` opens the same UI and API in a native window (WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux). No browser tab is needed. Data is stored in the OS app-data folder (`%LOCALAPPDATA%\Manyglass`, `~/Library/Application Support/Manyglass`, `~/.local/share/Manyglass`); `--data DIR` overrides it.
+
+```bash
+# Build and run (Linux needs libwebkit2gtk-4.1-dev, libgtk-3-dev, librsvg2-dev)
+cargo run --manifest-path desktop/Cargo.toml --release
+
+# Self-test: opens the window, checks the page, API, and WebGPU, prints one JSON line, exits 0 on pass
+cargo run --manifest-path desktop/Cargo.toml --release -- --smoke
+```
+
+Release binaries for Windows, Linux, and macOS are built by the **Release builds** workflow (Actions tab or a `v*` tag); the **Desktop** workflow checks Windows (build, tests, size budget) and Linux (WebKitGTK check) on each change. Measured on Windows 11: the desktop binary is **3.6 MB** and uses the system WebView2 runtime. WebGPU returned an adapter inside the desktop window on Windows, but WebLLM there is not yet tested; on macOS and Linux, use a local runtime for local models.
+
+## Local models (no API key)
+
+If Ollama, LM Studio, or llama.cpp server is running, Manyglass finds it automatically:
+
+```bash
+./target/release/manyglass run examples/harbor-fees.json --backend local --model qwen2.5:0.5b --rounds 2
+./target/release/manyglass serve --port 8787   # UI: choose "Local model" as the backend
+```
+
+`GET /api/local` lists detected runtimes and models; loopback URLs only. Small models (0.5B) are fast but produce weak text; use a larger local model or BYOK cloud for chat, reports, and the big-agent baseline. See [docs/research/desktop-pivot.md](docs/research/desktop-pivot.md) for the evaluation and [docs/research/v2-live-checks.md](docs/research/v2-live-checks.md) for measured checks.
+
 ## Repository layout
 
 ```
 crates/
-  manyglass-core/   simulation engine, graph, storage, providers
+  manyglass-core/   simulation engine, graph, storage, providers, local runtimes
   manyglass/        CLI and local server
+desktop/            native desktop shell (tao + wry, separate crate)
 web/                browser UI and WebGPU worker
 docs/               architecture, roadmap, decisions, research
-.github/            CI, issue and PR templates, Dependabot
+.github/            CI, desktop CI, release builds, issue and PR templates, Dependabot
 ```
 
 ## Quick start (developers, early engine build)
@@ -172,7 +199,7 @@ export OPENAI_API_KEY=...
   --seed 1 --runs 5 --report summary.md
 ```
 
-Measured on Windows 11 (release build): binary **3.5 MB**; one 8-round, 12-agent run stored in a **72 KB** database file.
+Measured on Windows 11 (release build): CLI binary **3.4 MB**; desktop app **3.6 MB**; one 8-round, 12-agent run stored in a **72 KB** database file.
 
 The browser WebGPU worker and BYOK panel are described in [Web UI and browser worker](#web-ui-and-browser-worker).
 
@@ -185,8 +212,9 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for milestones. In short:
 - **M2** — Real models: browser WebGPU worker, BYOK providers, local web UI, live run view. Done.
 - **M3** — Many runs: outcome distributions, Wilson ranges, quotes and confidence note, counterfactual fork, chat with any agent. Done.
 - **M4** — Scoring page on real past events versus a single big agent and a base rate: Brier score, calibration, cost and time. Done.
+- **M5** — Desktop and local models: native shell around the same UI and API, local runtimes (Ollama, LM Studio, llama.cpp), hardened Gemini backend, live checks, release-build workflow. Done.
 
-Later, not committed: desktop shell, extra languages, domain packs.
+Later, not committed: mobile apps (Tauri 2), installers and auto-update, in-app model manager, extra languages, domain packs.
 
 ## Contributing
 

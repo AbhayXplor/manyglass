@@ -7,6 +7,11 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 
 ## [Unreleased]
 
+### Docs
+
+- Desktop pivot evaluation (`docs/research/desktop-pivot.md`), decision record 0006 (desktop shell + local runtimes), and V2 live checks (`docs/research/v2-live-checks.md`: Gemini 3.5 Flash-Lite run/fork/chat/score, Gemini 3.8 Flash attempt, Ollama qwen2.5:0.5b run, desktop `--smoke`, rate limits, open items).
+- README, ARCHITECTURE, AGENTS, and ROADMAP updated for the desktop app, local models, and milestone M5.
+
 ### Fixed
 
 - Google Gemini backend: send the key in the `x-goog-api-key` header (no key in the URL), skip thought parts, join text parts, report blocked prompts and empty replies clearly, retry HTTP 429/5xx with the Retry-After or RetryInfo wait, and send the crowd action JSON schema as structured output when the model accepts it.

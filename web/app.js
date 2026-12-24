@@ -484,7 +484,8 @@ function renderLocalRuntimes() {
   for (const runtime of state.localRuntimes) {
     const option = document.createElement("option");
     option.value = runtime.base_url;
-    option.textContent = `${runtime.name} (${runtime.models.length} models)`;
+    const count = runtime.models.length;
+    option.textContent = `${runtime.name} (${count} ${count === 1 ? "model" : "models"})`;
     select.appendChild(option);
   }
   if (previous && state.localRuntimes.some((r) => r.base_url === previous)) select.value = previous;

@@ -89,6 +89,13 @@ Command: `manyglass run examples/harbor-fees.json --backend local --model qwen2.
 - So in the native window: the embedded UI loaded, `/api/health` and `/api/local` answered on the ephemeral `127.0.0.1` port, and `navigator.gpu.requestAdapter()` returned an adapter in WebView2. `manyglass.db` was created in the data folder.
 - Desktop CI passed on the PR: Windows (fmt, clippy, tests, release build, 20 MB budget, 6m26s) and Linux WebKitGTK check (2m9s).
 
+### Web UI check (browser, Local model backend)
+
+- Opened the Run tab on `http://127.0.0.1:8787` with Ollama running. Choosing **Local model** showed runtime "Ollama (1 model)" and model `qwen2.5:0.5b`; the picker came from `GET /api/local`.
+- Clicked **Start run** with the example scenario (12 agents, rounds override 1): finished in **9.3 s**, the report rendered (run `r-6c7f777751b9`, model `qwen2.5:0.5b`, "Mixed and divided", mean view 42/100, timeline and group tables), and the **Ask an agent** box appeared with all agents.
+- Asked one question in the chat box with the local backend: reply in **1.25 s** ("Mara I do not know or see the reactions of the crowd. My view is 55 out of 100, and I do not have enough information to provide an accurate prediction."), status cleared. Console logs had no errors; network calls were 200/202.
+- Found and fixed a label bug: the runtime picker showed "1 models" for a single model (issue #61).
+
 ## Not verified
 
 - **WebLLM inside the desktop window:** the webview reports WebGPU with an adapter, but loading and running a WebLLM model there was not tried. Until tested, use a local runtime (Ollama/LM Studio/llama.cpp) for local models in the desktop app.

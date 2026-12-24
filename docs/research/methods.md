@@ -45,7 +45,23 @@ Weak points:
 
 Measured on a real 0.5B model before and after these changes: see [m2-real-run.md](m2-real-run.md). Short version: ignored turns fell from 82.3% to 14.8–23.8%, dead agents fell from 6 of 12 to 0, and three seeds gave final means 48.6, 57.7, and 66.2 (same outcome bucket, wide spread).
 
-Still open: damp model deltas and self-consistency for small models; browser WebGPU live check; scoring against real events with baselines (M4).
+## Structured output for tiny models (added after the browser live check)
+
+Small models (SmolLM2-360M) echoed prompt placeholders (`max 15 words`) and produced `no json` / `bad json` replies. A review of a suggestion from Gemini led to these sources:
+
+| Source | Idea | Use in Manyglass |
+|---|---|---|
+| WebLLM 0.2.89 API docs — <https://webllm.mlc.ai/docs/user/api_reference.html> | `response_format` supports JSON mode, JSON schema, and EBNF grammar (grammar-constrained decoding via xgrammar). | Send `{ type: "json_object", schema }` with every browser worker job. |
+| WebLLM JSON schema example — <https://github.com/mlc-ai/web-llm/blob/main/examples/json-schema/src/json_schema.ts> | Schema is passed as a JSON string; most WebLLM models support grammar. | Build the action schema per prompt in core and pass it as a string. |
+
+DYOR notes:
+
+- The claim that prompt JSON templates cause placeholder echo matches what the SmolLM2-360M live run showed. Removing the template and listing keys in words fixed the echoes.
+- Grammar-constrained decoding fixes the output shape and types, not the model's choices or text quality. It cannot enforce "reply needs a valid target" by itself unless the target is constrained; we do that by listing the visible feed ids in the per-prompt schema.
+- QLoRA fine-tuning of a tiny model is plausible for better text, but it is a training project, not a runtime fix. Not done.
+- Damped model deltas (`MODEL_DELTA_SCALE = 0.5`) and `SelfConsistent<M>` (`run --samples N`) were added in PR #26 and PR #28. Real-model before/after numbers are still open.
+
+Still open: real-model re-measure of damped deltas and self-consistency; browser 1B check on a stronger GPU; scoring against real events with baselines (M4).
 
 ## What to measure
 

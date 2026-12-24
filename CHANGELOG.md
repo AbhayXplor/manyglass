@@ -7,6 +7,10 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 
 ## [Unreleased]
 
+### Fixed
+
+- Google Gemini backend: send the key in the `x-goog-api-key` header (no key in the URL), skip thought parts, join text parts, report blocked prompts and empty replies clearly, retry HTTP 429/5xx with the Retry-After or RetryInfo wait, and send the crowd action JSON schema as structured output when the model accepts it.
+
 ### Added
 
 - Repository foundation: README, architecture, roadmap, design records, contribution, security, and conduct documents.

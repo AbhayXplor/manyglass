@@ -2,6 +2,12 @@
 //!
 //! The user picks a provider, pastes a key, and picks a model. Endpoints are
 //! built into the presets so nobody has to type a base URL.
+//!
+//! Requests that hit a rate limit (HTTP 429) or a server error (5xx) are
+//! retried with a wait from the response when present.
+
+// ureq's error type is large. Retry closures pass it through unchanged.
+#![allow(clippy::result_large_err)]
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -160,9 +166,69 @@ fn read_json(
     }
 }
 
-fn get_with_auth(url: &str, header: &str, value: &str, what: &str) -> Result<Value> {
-    let response = http_agent(30).get(url).set(header, value).call();
-    read_json(response, what)
+/// How many times a cloud request is retried after a rate limit or server error.
+pub const MAX_RETRIES: u32 = 4;
+
+const MAX_RETRY_DELAY: Duration = Duration::from_secs(90);
+
+fn is_retryable(status: u16) -> bool {
+    status == 429 || (500..=599).contains(&status)
+}
+
+/// Parse a Retry-After value or a Google RetryInfo delay (`"47s"`, `"1.5s"`).
+fn parse_retry_delay(text: &str) -> Option<Duration> {
+    let secs = text.trim().strip_suffix('s').unwrap_or(text.trim());
+    let value = secs.parse::<f64>().ok()?;
+    if !value.is_finite() || value < 0.0 {
+        return None;
+    }
+    Some(Duration::from_secs_f64(value).min(MAX_RETRY_DELAY))
+}
+
+/// Wait time before a retry: Retry-After header, then Google RetryInfo in the
+/// error body, then exponential backoff (1s, 2s, 4s, ...).
+fn retry_delay(status: u16, retry_after: Option<&str>, body: &str, attempt: u32) -> Duration {
+    if let Some(delay) = retry_after.and_then(parse_retry_delay) {
+        return delay;
+    }
+    if let Ok(value) = serde_json::from_str::<Value>(body) {
+        if let Some(details) = value["error"]["details"].as_array() {
+            for detail in details {
+                if let Some(delay) = detail["retryDelay"].as_str().and_then(parse_retry_delay) {
+                    return delay;
+                }
+            }
+        }
+    }
+    let _ = status;
+    Duration::from_secs(1u64 << attempt.min(5)).min(MAX_RETRY_DELAY)
+}
+
+/// Send a JSON request and decode the reply. HTTP 429 and 5xx replies are
+/// retried with a wait taken from the response when present. `build` is called
+/// for each attempt so every retry sends a fresh request.
+fn send_json_retrying<F>(mut build: F, what: &str) -> Result<Value>
+where
+    F: FnMut() -> std::result::Result<ureq::Response, ureq::Error>,
+{
+    let mut attempt = 0u32;
+    loop {
+        match build() {
+            Ok(response) => return read_json(Ok(response), what),
+            Err(ureq::Error::Status(status, response))
+                if is_retryable(status) && attempt < MAX_RETRIES =>
+            {
+                let retry_after = response.header("retry-after").map(str::to_string);
+                let body = response.into_string().unwrap_or_default();
+                let delay = retry_delay(status, retry_after.as_deref(), &body, attempt);
+                if !delay.is_zero() {
+                    std::thread::sleep(delay);
+                }
+                attempt += 1;
+            }
+            Err(err) => return read_json(Err(err), what),
+        }
+    }
 }
 
 /// Fetch the model list for a provider with the given key.
@@ -173,7 +239,15 @@ pub fn list_models(preset: &ProviderPreset, api_key: &str) -> Result<Vec<String>
     let mut ids: Vec<String> = match preset.style {
         ApiStyle::OpenAi => {
             let url = format!("{}/models", preset.base_url);
-            let value = get_with_auth(&url, "Authorization", &format!("Bearer {api_key}"), &what)?;
+            let value = send_json_retrying(
+                || {
+                    http_agent(30)
+                        .get(&url)
+                        .set("Authorization", &format!("Bearer {api_key}"))
+                        .call()
+                },
+                &what,
+            )?;
             value["data"]
                 .as_array()
                 .into_iter()
@@ -183,12 +257,16 @@ pub fn list_models(preset: &ProviderPreset, api_key: &str) -> Result<Vec<String>
         }
         ApiStyle::Anthropic => {
             let url = format!("{}/models?limit=1000", preset.base_url);
-            let response = http_agent(30)
-                .get(&url)
-                .set("x-api-key", api_key)
-                .set("anthropic-version", "2023-06-01")
-                .call();
-            let value = read_json(response, &what)?;
+            let value = send_json_retrying(
+                || {
+                    http_agent(30)
+                        .get(&url)
+                        .set("x-api-key", api_key)
+                        .set("anthropic-version", "2023-06-01")
+                        .call()
+                },
+                &what,
+            )?;
             value["data"]
                 .as_array()
                 .into_iter()
@@ -197,9 +275,16 @@ pub fn list_models(preset: &ProviderPreset, api_key: &str) -> Result<Vec<String>
                 .collect()
         }
         ApiStyle::Google => {
-            let url = format!("{}/models?key={api_key}&pageSize=1000", preset.base_url);
-            let response = http_agent(30).get(&url).call();
-            let value = read_json(response, &what)?;
+            let url = format!("{}/models?pageSize=1000", preset.base_url);
+            let value = send_json_retrying(
+                || {
+                    http_agent(30)
+                        .get(&url)
+                        .set("x-goog-api-key", api_key)
+                        .call()
+                },
+                &what,
+            )?;
             value["models"]
                 .as_array()
                 .into_iter()
@@ -249,13 +334,17 @@ impl CloudModel {
             "temperature": request.temperature,
             "max_tokens": request.max_tokens
         });
-        let response = self
-            .agent
-            .post(&url)
-            .set("Authorization", &format!("Bearer {}", self.api_key))
-            .set("Content-Type", "application/json")
-            .send_json(body);
-        let value = read_json(response, &format!("{} chat", self.provider_name))?;
+        let what = format!("{} chat", self.provider_name);
+        let value = send_json_retrying(
+            || {
+                self.agent
+                    .post(&url)
+                    .set("Authorization", &format!("Bearer {}", self.api_key))
+                    .set("Content-Type", "application/json")
+                    .send_json(&body)
+            },
+            &what,
+        )?;
         let text = value["choices"][0]["message"]["content"]
             .as_str()
             .ok_or_else(|| {
@@ -281,14 +370,18 @@ impl CloudModel {
                 { "role": "user", "content": request.prompt }
             ]
         });
-        let response = self
-            .agent
-            .post(&url)
-            .set("x-api-key", &self.api_key)
-            .set("anthropic-version", "2023-06-01")
-            .set("Content-Type", "application/json")
-            .send_json(body);
-        let value = read_json(response, &format!("{} chat", self.provider_name))?;
+        let what = format!("{} chat", self.provider_name);
+        let value = send_json_retrying(
+            || {
+                self.agent
+                    .post(&url)
+                    .set("x-api-key", &self.api_key)
+                    .set("anthropic-version", "2023-06-01")
+                    .set("Content-Type", "application/json")
+                    .send_json(&body)
+            },
+            &what,
+        )?;
         let text = value["content"]
             .as_array()
             .into_iter()
@@ -312,40 +405,114 @@ impl CloudModel {
         })
     }
 
-    fn complete_google(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
-        let url = format!(
-            "{}/models/{}:generateContent?key={}",
-            self.base_url, self.model_name, self.api_key
-        );
-        let body = json!({
+    fn google_body(&self, request: &CompletionRequest, with_schema: bool) -> Value {
+        let mut generation = json!({
+            "maxOutputTokens": request.max_tokens,
+            "temperature": request.temperature
+        });
+        if with_schema {
+            if let Some(schema) = request
+                .json_schema
+                .as_deref()
+                .and_then(|text| serde_json::from_str::<Value>(text).ok())
+            {
+                generation["responseFormat"] = json!({
+                    "text": { "mimeType": "APPLICATION_JSON", "schema": schema }
+                });
+            }
+        }
+        json!({
             "system_instruction": { "parts": [{ "text": request.system }] },
             "contents": [
                 { "role": "user", "parts": [{ "text": request.prompt }] }
             ],
-            "generationConfig": {
-                "maxOutputTokens": request.max_tokens,
-                "temperature": request.temperature
-            }
-        });
-        let response = self
-            .agent
-            .post(&url)
-            .set("Content-Type", "application/json")
-            .send_json(body);
-        let value = read_json(response, &format!("{} chat", self.provider_name))?;
-        let text = value["candidates"][0]["content"]["parts"][0]["text"]
-            .as_str()
-            .ok_or_else(|| {
-                Error::Model(format!(
-                    "{}: unexpected response shape: {}",
-                    self.provider_name,
-                    truncate_chars(&value.to_string(), 200)
-                ))
-            })?;
-        Ok(CompletionResponse {
-            text: text.to_string(),
+            "generationConfig": generation
         })
     }
+
+    fn post_google(&self, url: &str, body: &Value, what: &str) -> Result<Value> {
+        send_json_retrying(
+            || {
+                self.agent
+                    .post(url)
+                    .set("x-goog-api-key", &self.api_key)
+                    .set("Content-Type", "application/json")
+                    .send_json(body)
+            },
+            what,
+        )
+    }
+
+    fn google_reply_text(&self, value: &Value) -> Result<String> {
+        if let Some(reason) = value["promptFeedback"]["blockReason"].as_str() {
+            return Err(Error::Model(format!(
+                "{} blocked the prompt ({reason})",
+                self.provider_name
+            )));
+        }
+        let Some(candidate) = value["candidates"].get(0) else {
+            return Err(Error::Model(format!(
+                "{}: no candidates in reply: {}",
+                self.provider_name,
+                truncate_chars(&value.to_string(), 200)
+            )));
+        };
+        let mut text = String::new();
+        if let Some(parts) = candidate["content"]["parts"].as_array() {
+            for part in parts {
+                if part["thought"].as_bool() == Some(true) {
+                    continue;
+                }
+                if let Some(chunk) = part["text"].as_str() {
+                    text.push_str(chunk);
+                }
+            }
+        }
+        let text = text.trim();
+        if text.is_empty() {
+            let reason = candidate["finishReason"].as_str().unwrap_or("no text");
+            return Err(Error::Model(format!(
+                "{}: empty reply ({reason})",
+                self.provider_name
+            )));
+        }
+        Ok(text.to_string())
+    }
+
+    fn complete_google(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
+        let url = format!(
+            "{}/models/{}:generateContent",
+            self.base_url, self.model_name
+        );
+        let what = format!("{} chat", self.provider_name);
+        let has_schema = request
+            .json_schema
+            .as_deref()
+            .and_then(|text| serde_json::from_str::<Value>(text).ok())
+            .is_some();
+        let body = self.google_body(request, has_schema);
+        let value = match self.post_google(&url, &body, &what) {
+            Ok(value) => value,
+            // Some models reject structured output. Fall back to a plain reply
+            // once; the engine parses JSON leniently either way.
+            Err(Error::ModelHttp { status: 400, body }) if has_schema && schema_rejected(&body) => {
+                let plain = self.google_body(request, false);
+                self.post_google(&url, &plain, &what)?
+            }
+            Err(err) => return Err(err),
+        };
+        let text = self.google_reply_text(&value)?;
+        Ok(CompletionResponse { text })
+    }
+}
+
+/// True when a Google HTTP 400 looks like a structured-output rejection.
+fn schema_rejected(body: &str) -> bool {
+    let lower = body.to_lowercase();
+    lower.contains("response_format")
+        || lower.contains("responseformat")
+        || lower.contains("response_mime_type")
+        || lower.contains("response_schema")
 }
 
 impl Model for CloudModel {
@@ -452,52 +619,91 @@ mod tests {
         }
     }
 
+    fn read_request(stream: &mut std::net::TcpStream) -> String {
+        let mut buffer = Vec::new();
+        let mut chunk = [0u8; 4096];
+        let mut header_end = None;
+        loop {
+            let n = stream.read(&mut chunk).unwrap();
+            if n == 0 {
+                break;
+            }
+            buffer.extend_from_slice(&chunk[..n]);
+            if let Some(pos) = buffer.windows(4).position(|w| w == b"\r\n\r\n") {
+                header_end = Some(pos + 4);
+                break;
+            }
+        }
+        let header_end = header_end.unwrap_or(buffer.len());
+        let headers = String::from_utf8_lossy(&buffer[..header_end]).to_string();
+        let content_length = headers
+            .lines()
+            .find_map(|line| {
+                let lower = line.to_lowercase();
+                lower
+                    .strip_prefix("content-length:")
+                    .and_then(|v| v.trim().parse::<usize>().ok())
+            })
+            .unwrap_or(0);
+        while buffer.len() < header_end + content_length {
+            let n = stream.read(&mut chunk).unwrap();
+            if n == 0 {
+                break;
+            }
+            buffer.extend_from_slice(&chunk[..n]);
+        }
+        String::from_utf8_lossy(&buffer).to_string()
+    }
+
+    fn write_reply(
+        stream: &mut std::net::TcpStream,
+        status: u16,
+        headers: &[(&str, &str)],
+        body: &str,
+    ) {
+        let reason = if status == 200 { "OK" } else { "Error" };
+        let mut response = format!(
+            "HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n",
+            body.len()
+        );
+        for (name, value) in headers {
+            response.push_str(&format!("{name}: {value}\r\n"));
+        }
+        response.push_str("\r\n");
+        response.push_str(body);
+        stream.write_all(response.as_bytes()).unwrap();
+        stream.flush().unwrap();
+    }
+
     /// Tiny single-request HTTP server. Returns (base_url, captured_request).
     fn mock_server(response_body: &'static str) -> (String, thread::JoinHandle<String>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
         let handle = thread::spawn(move || {
             let (mut stream, _) = listener.accept().unwrap();
-            let mut buffer = Vec::new();
-            let mut chunk = [0u8; 4096];
-            let mut header_end = None;
-            loop {
-                let n = stream.read(&mut chunk).unwrap();
-                if n == 0 {
-                    break;
-                }
-                buffer.extend_from_slice(&chunk[..n]);
-                if let Some(pos) = buffer.windows(4).position(|w| w == b"\r\n\r\n") {
-                    header_end = Some(pos + 4);
-                    break;
-                }
+            let captured = read_request(&mut stream);
+            write_reply(&mut stream, 200, &[], response_body);
+            captured
+        });
+        (format!("http://{}", addr), handle)
+    }
+
+    /// One response for [`sequence_server`]: status, extra headers, body.
+    type FakeResponse = (u16, Vec<(&'static str, &'static str)>, String);
+
+    /// HTTP server that answers the next requests with the given status, extra
+    /// headers, and body. Returns (base_url, captured_requests).
+    fn sequence_server(responses: Vec<FakeResponse>) -> (String, thread::JoinHandle<Vec<String>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let handle = thread::spawn(move || {
+            let mut captured = Vec::new();
+            for (status, headers, body) in responses {
+                let (mut stream, _) = listener.accept().unwrap();
+                captured.push(read_request(&mut stream));
+                write_reply(&mut stream, status, &headers, &body);
             }
-            let header_end = header_end.unwrap_or(buffer.len());
-            let headers = String::from_utf8_lossy(&buffer[..header_end]).to_string();
-            let content_length = headers
-                .lines()
-                .find_map(|line| {
-                    let lower = line.to_lowercase();
-                    lower
-                        .strip_prefix("content-length:")
-                        .and_then(|v| v.trim().parse::<usize>().ok())
-                })
-                .unwrap_or(0);
-            while buffer.len() < header_end + content_length {
-                let n = stream.read(&mut chunk).unwrap();
-                if n == 0 {
-                    break;
-                }
-                buffer.extend_from_slice(&chunk[..n]);
-            }
-            let response = format!(
-                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                response_body.len(),
-                response_body
-            );
-            stream.write_all(response.as_bytes()).unwrap();
-            stream.flush().unwrap();
-            String::from_utf8_lossy(&buffer).to_string()
+            captured
         });
         (format!("http://{}", addr), handle)
     }
@@ -606,8 +812,11 @@ mod tests {
         let reply = model.complete(&sample_request()).unwrap();
         assert_eq!(reply.text, "hello from gemini");
         let captured = handle.join().unwrap();
+        assert!(captured.starts_with("POST /v1beta/models/gemini-small:generateContent "));
+        assert!(captured.contains("x-goog-api-key: AIza-test"));
         assert!(
-            captured.starts_with("POST /v1beta/models/gemini-small:generateContent?key=AIza-test ")
+            !captured.contains("key=AIza-test") && !captured.contains("key=AIza"),
+            "the key must not go in the URL"
         );
         assert!(captured.contains("system_instruction"));
 
@@ -617,7 +826,130 @@ mod tests {
         let ids = list_models(&preset, "AIza-test").unwrap();
         assert_eq!(ids, vec!["gemini-a".to_string(), "gemini-b".to_string()]);
         let captured = handle.join().unwrap();
-        assert!(captured.contains("GET /v1beta/models?key=AIza-test"));
+        assert!(captured.contains("GET /v1beta/models?pageSize=1000 "));
+        assert!(captured.contains("x-goog-api-key: AIza-test"));
+    }
+
+    #[test]
+    fn google_sends_action_schema_as_structured_output() {
+        let body = r#"{"candidates":[{"content":{"parts":[{"text":"{\"action\":\"ignore\"}"}]}}]}"#;
+        let (base, handle) = mock_server(body);
+        let preset = test_preset(ApiStyle::Google, &format!("{base}/v1beta"));
+        let model = CloudModel::new(&preset, "AIza-test", "gemini-small");
+        let mut request = sample_request();
+        request.json_schema = Some(
+            r#"{"type":"object","properties":{"action":{"type":"string"}},"required":["action"],"additionalProperties":false}"#
+                .to_string(),
+        );
+        let reply = model.complete(&request).unwrap();
+        assert_eq!(reply.text, r#"{"action":"ignore"}"#);
+        let captured = handle.join().unwrap();
+        assert!(captured.contains("\"responseFormat\""), "{captured}");
+        assert!(captured.contains("\"APPLICATION_JSON\""), "{captured}");
+        assert!(captured.contains("\"schema\""), "{captured}");
+        assert!(
+            captured.contains("\"additionalProperties\":false"),
+            "{captured}"
+        );
+    }
+
+    #[test]
+    fn google_retries_without_structured_output_when_rejected() {
+        let rejection = r#"{"error":{"code":400,"message":"Invalid value at generation_config.response_format","status":"INVALID_ARGUMENT"}}"#.to_string();
+        let ok = r#"{"candidates":[{"content":{"parts":[{"text":"{\"action\":\"ignore\"}"}]}}]}"#
+            .to_string();
+        let (base, handle) = sequence_server(vec![(400, vec![], rejection), (200, vec![], ok)]);
+        let preset = test_preset(ApiStyle::Google, &format!("{base}/v1beta"));
+        let model = CloudModel::new(&preset, "AIza-test", "gemini-small");
+        let mut request = sample_request();
+        request.json_schema = Some(r#"{"type":"object"}"#.to_string());
+        let reply = model.complete(&request).unwrap();
+        assert_eq!(reply.text, r#"{"action":"ignore"}"#);
+        let captured = handle.join().unwrap();
+        assert_eq!(captured.len(), 2);
+        assert!(captured[0].contains("responseFormat"));
+        assert!(!captured[1].contains("responseFormat"));
+    }
+
+    #[test]
+    fn google_skips_thought_parts_and_joins_text() {
+        let body = r#"{"candidates":[{"content":{"parts":[{"text":"thinking out loud","thought":true},{"text":"{\"action\":"},{"text":"\"ignore\"}"}]},"finishReason":"STOP"}]}"#;
+        let (base, handle) = mock_server(body);
+        let preset = test_preset(ApiStyle::Google, &format!("{base}/v1beta"));
+        let model = CloudModel::new(&preset, "AIza-test", "gemini-small");
+        let reply = model.complete(&sample_request()).unwrap();
+        assert_eq!(reply.text, r#"{"action":"ignore"}"#);
+        handle.join().unwrap();
+    }
+
+    #[test]
+    fn google_reports_blocked_prompts_and_empty_replies() {
+        let (base, handle) = mock_server(r#"{"promptFeedback":{"blockReason":"SAFETY"}}"#);
+        let preset = test_preset(ApiStyle::Google, &format!("{base}/v1beta"));
+        let model = CloudModel::new(&preset, "AIza-test", "gemini-small");
+        let err = model.complete(&sample_request()).unwrap_err().to_string();
+        assert!(
+            err.contains("blocked the prompt") && err.contains("SAFETY"),
+            "{err}"
+        );
+        handle.join().unwrap();
+
+        let (base, handle) = mock_server(
+            r#"{"candidates":[{"content":{"parts":[{"text":"thinking","thought":true}]},"finishReason":"MAX_TOKENS"}]}"#,
+        );
+        let preset = test_preset(ApiStyle::Google, &format!("{base}/v1beta"));
+        let model = CloudModel::new(&preset, "AIza-test", "gemini-small");
+        let err = model.complete(&sample_request()).unwrap_err().to_string();
+        assert!(
+            err.contains("empty reply") && err.contains("MAX_TOKENS"),
+            "{err}"
+        );
+        handle.join().unwrap();
+    }
+
+    #[test]
+    fn retries_after_429_and_honors_retry_delay() {
+        let limited = r#"{"error":{"code":429,"message":"quota exceeded","status":"RESOURCE_EXHAUSTED","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"0s"}]}}"#.to_string();
+        let ok = r#"{"candidates":[{"content":{"parts":[{"text":"after wait"}]}}]}"#.to_string();
+        let (base, handle) = sequence_server(vec![(429, vec![], limited), (200, vec![], ok)]);
+        let preset = test_preset(ApiStyle::Google, &format!("{base}/v1beta"));
+        let model = CloudModel::new(&preset, "AIza-test", "gemini-small");
+        let reply = model.complete(&sample_request()).unwrap();
+        assert_eq!(reply.text, "after wait");
+        let captured = handle.join().unwrap();
+        assert_eq!(captured.len(), 2);
+        assert!(captured[0].contains("x-goog-api-key: AIza-test"));
+        assert!(captured[1].contains("x-goog-api-key: AIza-test"));
+    }
+
+    #[test]
+    fn retries_stop_after_the_limit() {
+        let limited =
+            r#"{"error":{"code":429,"message":"quota exceeded","status":"RESOURCE_EXHAUSTED"}}"#
+                .to_string();
+        let responses =
+            vec![(429, vec![("Retry-After", "0")], limited); (MAX_RETRIES + 1) as usize];
+        let (base, handle) = sequence_server(responses);
+        let preset = test_preset(ApiStyle::Google, &format!("{base}/v1beta"));
+        let model = CloudModel::new(&preset, "AIza-test", "gemini-small");
+        let err = model.complete(&sample_request()).unwrap_err();
+        assert!(matches!(err, Error::ModelHttp { status: 429, .. }), "{err}");
+        assert_eq!(handle.join().unwrap().len(), (MAX_RETRIES + 1) as usize);
+    }
+
+    #[test]
+    fn parses_retry_delays() {
+        assert_eq!(parse_retry_delay("2"), Some(Duration::from_secs(2)));
+        assert_eq!(parse_retry_delay("1.5s"), Some(Duration::from_millis(1500)));
+        assert_eq!(parse_retry_delay("500s"), Some(MAX_RETRY_DELAY));
+        assert_eq!(parse_retry_delay("soon"), None);
+        let info = r#"{"error":{"details":[{"retryDelay":"7s"}]}}"#;
+        assert_eq!(
+            retry_delay(429, None, info, 0),
+            Duration::from_secs(7),
+            "Google RetryInfo is used when the header is missing"
+        );
+        assert_eq!(retry_delay(503, None, "oops", 1), Duration::from_secs(2));
     }
 
     #[test]

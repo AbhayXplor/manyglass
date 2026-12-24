@@ -48,6 +48,10 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 - Self-consistency wrapper `SelfConsistent<M>`: samples a request N times, keeps the majority action (first sample on a tie) with the median delta, and takes text/target/reason from the median sample. CLI flag `run --samples N` (1 to 10, default 1); cost scales with N.
 - Model-chosen view changes are damped by `MODEL_DELTA_SCALE` (0.5): one action moves an agent by at most +/-7.5 from the model delta, before the social pull.
 
+### Docs
+
+- Research notes updated with the JSON-schema browser live check (SmolLM2-360M before/after, Llama-1B stall on the integrated GPU), a DYOR note on the Gemini suggestion, and the damped-delta / self-consistency tuning additions.
+
 <!--
 Add entries under Unreleased as you work:
 

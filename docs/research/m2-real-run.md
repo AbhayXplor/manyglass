@@ -90,12 +90,47 @@ What this changed:
 
 Lesson: 360M models echo the JSON template. A live browser run on the default 1B model (or Qwen2.5-0.5B, which worked over the CLI path) is the next check.
 
+## Browser worker with JSON-schema constrained decoding (PR #24)
+
+Gemini suggested that a JSON example in the prompt makes small models echo placeholders, and that WebLLM's grammar-constrained generation (`response_format` with a JSON schema) should replace it. **Checked against the WebLLM 0.2.89 docs and examples**: WebLLM does support `response_format: { type: "json_object", schema: <schema string> }` (and an EBNF `grammar` type), implemented with xgrammar. It guarantees valid JSON that fits the schema. It does **not** make a weak model choose good actions, and it does not stop it copying prompt words.
+
+What changed:
+
+- The action schema is built per prompt. On an empty feed only `ignore` and `post` are allowed and `target` must be null. On a non-empty feed, `target` is null or one of the feed ids on screen, so a model cannot invent a target id.
+- The browser worker passes the schema to WebLLM. If a model cannot compile the grammar, it retries without it and the worker shows `JSON schema: off`.
+- The prompt lists the keys in words only. The JSON template placeholders are gone, so there is nothing like `max 15 words` to echo.
+- The echo filter also drops `a short reason`, `a short message`, and similar phrases.
+
+Live checks in preview Chromium (WebGPU Intel gen-12lp), `examples/harbor-fees.json`, 1 round, browser backend:
+
+| Model and schema | Turns | Valid JSON | Engaged | Ignored | Posts / likes | Notes |
+|---|---:|---:|---:|---:|---|---|
+| SmolLM2-360M, no grammar (PR #22, 2 rounds) | 20 | 11 | 0 | 20 | 0 / 0 | 9 `no json`/`bad json`, 6 template echoes |
+| SmolLM2-360M, static schema | 11 | 11 | 9 | 2 | 7 / 2 | 1 invented target (`46665307`); echoed `a short reason` / `a short message` |
+| SmolLM2-360M, per-prompt schema | 11 | 11 | 5 | 6 (all model `ignore`) | 3 / 2 | Targets were 1, 2 or null only; text still incoherent |
+
+One agent of the 12 was skipped each round by the activity roll, so 11 turns is expected for one round.
+
+The grammar fixed the structure: no `no json`, no `bad json`, no missing or invented targets, no template echoes. The 360M model still writes poor text and often picks `ignore`. That is a model-size limit, not a parsing limit.
+
+Llama-3.2-1B (the default browser model) loaded and became ready in the same browser, but the 1-round run with the same schema stayed at round 0 with one job pending for more than 10 minutes while the page main thread was busy. The browser tab and server were stopped. The cause is not proven: it could be 1B inference speed on the integrated GPU, or grammar compile time for its tokenizer. Retest on a machine with a stronger GPU.
+
+On the rest of the suggestion: a QLoRA fine-tune of SmolLM2-360M or Qwen2.5-0.5B on a local GPU is a reasonable later path for text quality, but it adds training code and Python tooling, so it is out of scope for this runtime step.
+
+## Engine tuning after the real runs (PR #26, PR #28)
+
+- **Damped model deltas** (`MODEL_DELTA_SCALE = 0.5`): one action's model delta is at most +/-7.5 before the social pull. Earlier 0.5B runs used the full +/-15 range, and agents moved up to 48 points in 8 rounds.
+- **Self-consistency** (`SelfConsistent<M>`, CLI `run --samples N`, 1 to 10): sample a turn N times, keep the majority action (first sample wins a tie) and the median delta among samples with that action, and take text, target, and reason from the median sample. Cost scales with N.
+- Both changes have unit tests. Neither has a real-model before/after table yet: the browser 1B check did not finish, and the 0.5B llama.cpp server from the first runs was removed. The next real-model run should repeat seeds 1–5 with `--samples 1` and `--samples 3`.
+
 ## Next steps (in order)
 
-1. **Web UI for many runs**: a `--runs`-style option in the UI and multi-run shares on screen (uses `summarize()` which is already in core).
-2. **Damp model deltas and add self-consistency** for small models; measure JSON parse rate and seed spread before/after.
-3. **Compare models**: Qwen2.5-0.5B vs Llama-3.2-1B (browser default) vs Qwen2.5-1.5B or Qwen3-1.7B on the same 5 seeds. Skip SmolLM2-360M for structured JSON tasks.
-4. **M4 scoring page**: 15–30 dated events with known outcomes; score crowd shares vs single big agent vs base rate with Brier score and calibration error. Only then can we say "accurate" or "not".
+1. **Re-run the 0.5B CLI comparison** (seeds 1–5) with damped deltas and `--samples 1` vs `--samples 3` to measure seed spread and herding before/after.
+2. **Browser check on a stronger GPU**: Llama-3.2-1B and Qwen2.5-0.5B in the browser worker with the schema; find out why 1B stalled on the integrated GPU.
+3. **Web UI for many runs**: a `--runs`-style option in the UI and multi-run shares on screen (uses `summarize()` which is already in core).
+4. **Web UI run view**: feed posts and agent cards.
+5. **Compare models**: Qwen2.5-0.5B vs Llama-3.2-1B (browser default) vs Qwen2.5-1.5B or Qwen3-1.7B on the same 5 seeds. Skip SmolLM2-360M for structured JSON tasks unless it is fine-tuned.
+6. **M4 scoring page**: 15–30 dated events with known outcomes; score crowd shares vs single big agent vs base rate with Brier score and calibration error. Only then can we say "accurate" or "not".
 
 ## Reproduce
 

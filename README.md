@@ -125,7 +125,7 @@ cargo run --manifest-path desktop/Cargo.toml --release
 cargo run --manifest-path desktop/Cargo.toml --release -- --smoke
 ```
 
-Release binaries for Windows, Linux, and macOS are built by the **Release builds** workflow (Actions tab or a `v*` tag); the **Desktop** workflow checks Windows (build, tests, size budget) and Linux (WebKitGTK check) on each change. Measured on Windows 11: the desktop binary is **3.6 MB** and uses the system WebView2 runtime. WebGPU returned an adapter inside the desktop window on Windows, but WebLLM there is not yet tested; on macOS and Linux, use a local runtime for local models.
+Release binaries for Windows, Linux, and macOS are built by the **Release builds** workflow: a `v*` tag publishes them as GitHub Release assets (Releases page), and a manual run with the optional `release_tag` input builds them and attaches them to a draft release for review. A manual run without a tag uploads workflow artifacts instead, which count against the Actions storage quota. The **Desktop** workflow checks Windows (build, tests, size budget) and Linux (WebKitGTK check) on each change. Measured on Windows 11: the desktop binary is **3.6 MB** and uses the system WebView2 runtime. WebGPU returned an adapter inside the desktop window on Windows, but WebLLM there is not yet tested; on macOS and Linux, use a local runtime for local models.
 
 ## Local models (no API key)
 

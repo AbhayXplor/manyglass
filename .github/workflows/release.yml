@@ -4,12 +4,19 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional: create a DRAFT GitHub Release with this tag and attach the binaries"
+        required: false
+        type: string
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   CARGO_TERM_COLOR: always
+  # On a v* tag push this is the tag. On a manual run it is the optional input (or empty).
+  RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag || '' }}
 
 jobs:
   build:
@@ -60,8 +67,43 @@ jobs:
           cp "desktop/target/release/${{ matrix.desktop }}" dist/
           cp README.md LICENSE dist/
 
-      - name: Upload artifacts
+      - name: Prepare release assets
+        if: env.RELEASE_TAG != ''
+        shell: bash
+        run: |
+          mkdir -p release
+          for f in dist/*; do
+            cp "$f" "release/${{ matrix.artifact }}-$(basename "$f")"
+          done
+          ls -l release
+
+      - name: Upload workflow artifacts
+        if: env.RELEASE_TAG == ''
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
           path: dist/*
+
+      # GitHub Release assets do not use the Actions artifact storage quota.
+      # A v* tag publishes the release; a manual run with release_tag creates a DRAFT
+      # release so the owner can check the files before publishing.
+      - name: Attach binaries to GitHub Release
+        if: env.RELEASE_TAG != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="$RELEASE_TAG"
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            if ! gh release view "$TAG" >/dev/null 2>&1; then
+              gh release create "$TAG" --verify-tag --title "Manyglass $TAG" --generate-notes || true
+            fi
+          else
+            for i in 1 2 3 4 5; do
+              gh release view "$TAG" >/dev/null 2>&1 && break
+              gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Manyglass $TAG" --generate-notes >/dev/null 2>&1 || true
+              sleep 2
+            done
+          fi
+          gh release view "$TAG" >/dev/null
+          gh release upload "$TAG" release/* --clobber

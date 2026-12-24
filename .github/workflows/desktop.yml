@@ -1,0 +1,88 @@
+name: Desktop
+
+on:
+  pull_request:
+    paths:
+      - "desktop/**"
+      - "crates/**"
+      - "web/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/desktop.yml"
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - "crates/**"
+      - "web/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    name: Desktop (Windows build, tests, size)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop -> target
+
+      - name: Check formatting
+        run: cargo fmt --manifest-path desktop/Cargo.toml --check
+
+      - name: Clippy
+        run: cargo clippy --manifest-path desktop/Cargo.toml --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --manifest-path desktop/Cargo.toml
+
+      - name: Release build
+        run: cargo build --manifest-path desktop/Cargo.toml --release --locked
+
+      - name: Check desktop binary size budget (20 MB)
+        shell: bash
+        run: |
+          size=$(stat -c%s desktop/target/release/manyglass-desktop.exe)
+          echo "desktop binary: $size bytes"
+          if [ "$size" -gt 20971520 ]; then
+            echo "::error::Desktop binary is over the 20 MB budget"
+            exit 1
+          fi
+
+  linux:
+    name: Desktop check (Linux WebKitGTK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install WebKitGTK and GTK dev packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop -> target
+
+      - name: Check
+        run: cargo check --manifest-path desktop/Cargo.toml --all-targets

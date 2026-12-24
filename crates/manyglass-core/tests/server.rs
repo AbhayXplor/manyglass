@@ -897,3 +897,14 @@ fn local_backend_detects_and_runs_through_a_local_runtime() {
 
     stop.store(true, Ordering::SeqCst);
 }
+
+#[test]
+fn spawn_local_server_binds_an_ephemeral_port_and_serves_health() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = AppState::new(dir.path(), EXAMPLE, Vec::new()).unwrap();
+    let base = manyglass_core::spawn_local_server(state).unwrap();
+    assert!(base.starts_with("http://127.0.0.1:"), "{base}");
+    let (status, body) = call("GET", &format!("{base}/api/health"), None, false);
+    assert_eq!(status, 200, "{body}");
+    assert!(body.contains("\"ok\":true"), "{body}");
+}

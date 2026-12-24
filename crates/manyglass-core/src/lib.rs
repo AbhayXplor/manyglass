@@ -7,6 +7,7 @@
 //!
 //! The engine is deterministic for a given seed and model outputs.
 
+pub mod assets;
 pub mod chat;
 pub mod engine;
 pub mod error;
@@ -48,7 +49,7 @@ pub use score::{
     EventCase, EventScore, EventSet, ScoreFile, ScoreSummary, Usage, CALIBRATION_BINS,
     EXAMPLE_EVENTS_JSON, LOG_FLOOR,
 };
-pub use server::{serve, serve_loop, AppState, StaticFile};
+pub use server::{serve, serve_loop, spawn_local_server, AppState, StaticFile};
 pub use store::Store;
 pub use summary::{
     summarize, wilson_share_interval, MultiRunSummary, OutcomeShare, RunQuote, SeedOutcome,

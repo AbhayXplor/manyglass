@@ -6,14 +6,8 @@ use std::process::ExitCode;
 
 use manyglass_core::{
     providers, render_markdown, render_multi_markdown, serve, simulate, summarize, AppState,
-    CloudModel, Error, Model, OpenAiCompat, Scenario, ScriptedModel, SelfConsistent, StaticFile,
-    Store,
+    CloudModel, Error, Model, OpenAiCompat, Scenario, ScriptedModel, SelfConsistent, Store,
 };
-
-const UI_INDEX: &str = include_str!("../../../web/index.html");
-const UI_APP_JS: &str = include_str!("../../../web/app.js");
-const UI_STYLE_CSS: &str = include_str!("../../../web/style.css");
-const EXAMPLE_SCENARIO: &str = include_str!("../../../examples/harbor-fees.json");
 
 const USAGE: &str = "\
 manyglass - a small lens on how crowds react
@@ -795,24 +789,11 @@ fn cmd_serve(args: &[String]) -> manyglass_core::Result<()> {
         None => 8787,
     };
     let data = data_dir(args);
-    let assets = vec![
-        StaticFile {
-            path: "/",
-            content_type: "text/html; charset=utf-8",
-            body: UI_INDEX,
-        },
-        StaticFile {
-            path: "/app.js",
-            content_type: "text/javascript; charset=utf-8",
-            body: UI_APP_JS,
-        },
-        StaticFile {
-            path: "/style.css",
-            content_type: "text/css; charset=utf-8",
-            body: UI_STYLE_CSS,
-        },
-    ];
-    let state = AppState::new(&data, EXAMPLE_SCENARIO, assets)?;
+    let state = AppState::new(
+        &data,
+        manyglass_core::assets::EXAMPLE_SCENARIO,
+        manyglass_core::assets::web_assets(),
+    )?;
     eprintln!("Data directory: {}", data.display());
     serve(&format!("127.0.0.1:{port}"), state)
 }

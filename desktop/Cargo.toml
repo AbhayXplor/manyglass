@@ -1,0 +1,26 @@
+[package]
+name = "manyglass-desktop"
+description = "Desktop shell for Manyglass: a native window around the embedded UI and local server."
+version = "0.0.0"
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/AbhayXplor/manyglass"
+authors = ["Abhay Jithendra"]
+
+[[bin]]
+name = "manyglass-desktop"
+path = "src/main.rs"
+
+[workspace]
+
+[dependencies]
+manyglass-core = { path = "../crates/manyglass-core" }
+tao = "0.38.0"
+wry = "0.58.2"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

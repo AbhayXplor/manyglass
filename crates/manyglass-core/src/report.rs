@@ -120,13 +120,17 @@ pub fn render_multi_markdown(summary: &MultiRunSummary) -> String {
             .join(", ")
     ));
 
-    out.push_str("## Outcome distribution\n\n| Option | Runs | Share |\n|---|---:|---:|\n");
+    out.push_str(
+        "## Outcome distribution\n\n| Option | Runs | Share | 95% range |\n|---|---:|---:|---|\n",
+    );
     for share in &summary.outcomes {
         out.push_str(&format!(
-            "| {} | {} | {:.0}% |\n",
+            "| {} | {} | {:.0}% | {:.0}% to {:.0}% |\n",
             share.option,
             share.count,
-            share.share * 100.0
+            share.share * 100.0,
+            share.low * 100.0,
+            share.high * 100.0
         ));
     }
 
@@ -148,13 +152,38 @@ pub fn render_multi_markdown(summary: &MultiRunSummary) -> String {
         ));
     }
 
-    out.push_str("\n## Caveats\n\n");
+    out.push_str("\n## Voices from the runs\n\n");
+    if summary.quotes.is_empty() {
+        out.push_str("No posts were written in these runs.\n");
+    } else {
+        for quote in &summary.quotes {
+            out.push_str(&format!(
+                "- **{}** (seed {}, {} likes): \"{}\"\n",
+                quote.agent, quote.seed, quote.likes, quote.text
+            ));
+        }
+    }
+
+    let margin = 1.96 * 0.5 / (summary.runs as f32).sqrt() * 100.0;
+    out.push_str("\n## Confidence note\n\n");
     out.push_str(&format!(
-        "- Shares come from {} simulated runs, not real people. Small counts give coarse shares (steps of {:.0}%).\n",
-        summary.runs,
-        100.0 / summary.runs as f32
+        "- Each share comes from {} simulated runs; the 95% range column is a Wilson interval for that share.\n",
+        summary.runs
     ));
-    out.push_str("- Model sampling changes per seed. Run more seeds before trusting a share.\n");
-    out.push_str("- Compare with a base rate and a single big model before treating a share as a forecast.\n");
+    out.push_str(&format!(
+        "- With {} runs, shares move in steps of {:.0} points, and a share near 50% has a rough 95% margin of about +/-{:.0} points.\n",
+        summary.runs,
+        100.0 / summary.runs as f32,
+        margin
+    ));
+    out.push_str(&format!(
+        "- Mean final view is {:.1}/100 with standard deviation {:.1} (range {:.1} to {:.1}).\n",
+        summary.mean_stance_mean,
+        summary.mean_stance_sd,
+        summary.mean_stance_min,
+        summary.mean_stance_max
+    ));
+    out.push_str("- These intervals measure simulation spread only. They are not real-world probabilities.\n");
+    out.push_str("- Model sampling changes per seed. Run more seeds before trusting a share, and compare with a base rate and a single big model before treating a share as a forecast.\n");
     out
 }

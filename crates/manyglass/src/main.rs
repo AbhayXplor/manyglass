@@ -345,10 +345,12 @@ fn cmd_run_many(
     println!("Outcome distribution:");
     for share in &summary.outcomes {
         println!(
-            "  {:>5.1}%  ({}/{})  {}",
+            "  {:>5.1}%  ({}/{})  95% range {:.0}-{:.0}%  {}",
             share.share * 100.0,
             share.count,
             summary.runs,
+            share.low * 100.0,
+            share.high * 100.0,
             share.option
         );
     }

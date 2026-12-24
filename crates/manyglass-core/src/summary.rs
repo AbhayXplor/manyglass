@@ -16,6 +16,23 @@ pub struct OutcomeShare {
     pub count: usize,
     /// Share of runs, from 0 to 1.
     pub share: f32,
+    /// Lower bound of the 95% Wilson interval for the share.
+    pub low: f32,
+    /// Upper bound of the 95% Wilson interval for the share.
+    pub high: f32,
+}
+
+/// One representative quote picked from a run.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RunQuote {
+    /// Seed of the run the quote came from.
+    pub seed: u64,
+    /// Agent name.
+    pub agent: String,
+    /// Post text.
+    pub text: String,
+    /// Likes on the post in that run.
+    pub likes: u32,
 }
 
 /// One seed's result in a multi-run summary.
@@ -58,6 +75,27 @@ pub struct MultiRunSummary {
     pub mean_stance_max: f32,
     /// Result per seed, in run order.
     pub per_run: Vec<SeedOutcome>,
+    /// Representative posts from the runs, one per run at most.
+    pub quotes: Vec<RunQuote>,
+}
+
+/// 95% Wilson score interval for `count` successes out of `total` tries.
+///
+/// Stays inside 0..1 and works better than the normal approximation for small
+/// samples and shares near 0 or 1.
+pub fn wilson_share_interval(count: usize, total: usize) -> (f32, f32) {
+    if total == 0 {
+        return (0.0, 0.0);
+    }
+    let n = total as f64;
+    let p = (count as f64 / n).clamp(0.0, 1.0);
+    let z: f64 = 1.96;
+    let denom = 1.0 + z * z / n;
+    let center = (p + z * z / (2.0 * n)) / denom;
+    let half = z / denom * (p * (1.0 - p) / n + z * z / (4.0 * n * n)).sqrt();
+    let low = (center - half).clamp(0.0, 1.0) as f32;
+    let high = (center + half).clamp(0.0, 1.0) as f32;
+    (low, high)
 }
 
 /// Combine finished runs of one scenario into shares and spread.
@@ -90,11 +128,16 @@ pub fn summarize(results: &[RunResult]) -> Result<MultiRunSummary> {
     let outcomes = options
         .iter()
         .enumerate()
-        .map(|(index, option)| OutcomeShare {
-            index,
-            option: option.clone(),
-            count: counts[index],
-            share: counts[index] as f32 / runs as f32,
+        .map(|(index, option)| {
+            let (low, high) = wilson_share_interval(counts[index], runs);
+            OutcomeShare {
+                index,
+                option: option.clone(),
+                count: counts[index],
+                share: counts[index] as f32 / runs as f32,
+                low,
+                high,
+            }
         })
         .collect();
 
@@ -107,6 +150,31 @@ pub fn summarize(results: &[RunResult]) -> Result<MultiRunSummary> {
             outcome: r.outcome.clone(),
         })
         .collect();
+
+    let mut quotes: Vec<RunQuote> = Vec::new();
+    for result in results {
+        let Some(post) = result
+            .top_posts(3)
+            .into_iter()
+            .find(|p| !p.text.trim().is_empty() && p.text.trim() != "(no text)")
+        else {
+            continue;
+        };
+        let agent = result
+            .agents
+            .get(post.agent)
+            .map(|a| a.name.clone())
+            .unwrap_or_else(|| format!("agent-{}", post.agent));
+        quotes.push(RunQuote {
+            seed: result.seed,
+            agent,
+            text: post.text.clone(),
+            likes: post.likes,
+        });
+        if quotes.len() >= 5 {
+            break;
+        }
+    }
 
     Ok(MultiRunSummary {
         title: first.title.clone(),
@@ -121,6 +189,7 @@ pub fn summarize(results: &[RunResult]) -> Result<MultiRunSummary> {
         mean_stance_min: min,
         mean_stance_max: max,
         per_run,
+        quotes,
     })
 }
 
@@ -189,6 +258,92 @@ mod tests {
         assert_eq!(summary.outcomes[0].share, 0.0);
         assert_eq!(summary.outcomes[1].share, 1.0);
         assert_eq!(summary.mean_stance_sd, 0.0);
+    }
+
+    fn seeded_run(
+        seed: u64,
+        options: &[&str],
+        outcome: Option<usize>,
+        texts: &[(&str, u32)],
+    ) -> RunResult {
+        let mut result = run(seed, 50.0, outcome, options);
+        result.agents = vec![
+            crate::types::AgentFinal {
+                name: "A".into(),
+                group: "g".into(),
+                stance_start: 50.0,
+                stance_end: 50.0,
+                influence: 50.0,
+            },
+            crate::types::AgentFinal {
+                name: "B".into(),
+                group: "g".into(),
+                stance_start: 50.0,
+                stance_end: 50.0,
+                influence: 50.0,
+            },
+        ];
+        result.posts = texts
+            .iter()
+            .enumerate()
+            .map(|(i, (text, likes))| crate::types::Post {
+                id: i as u64 + 1,
+                round: 1,
+                agent: i % 2,
+                kind: crate::types::PostKind::Post,
+                parent: None,
+                text: (*text).to_string(),
+                likes: *likes,
+            })
+            .collect();
+        result
+    }
+
+    #[test]
+    fn wilson_intervals_stay_in_range_and_match_small_samples() {
+        let (low, high) = wilson_share_interval(0, 4);
+        assert_eq!(low, 0.0);
+        assert!((high - 0.49).abs() < 0.01, "{high}");
+
+        let (low, high) = wilson_share_interval(2, 4);
+        assert!((low - 0.15).abs() < 0.01, "{low}");
+        assert!((high - 0.85).abs() < 0.01, "{high}");
+
+        let (low, high) = wilson_share_interval(4, 4);
+        assert_eq!(high, 1.0);
+        assert!((low - 0.51).abs() < 0.01, "{low}");
+
+        assert_eq!(wilson_share_interval(0, 0), (0.0, 0.0));
+    }
+
+    #[test]
+    fn summary_includes_quotes_and_report_has_confidence_note() {
+        let options = ["No", "Yes"];
+        let results = vec![
+            seeded_run(
+                1,
+                &options,
+                Some(0),
+                &[("(no text)", 9), ("Real quote one", 3)],
+            ),
+            seeded_run(2, &options, Some(1), &[("Real quote two", 5)]),
+        ];
+        let summary = summarize(&results).unwrap();
+        assert_eq!(summary.quotes.len(), 2);
+        assert_eq!(summary.quotes[0].seed, 1);
+        assert_eq!(summary.quotes[0].agent, "B");
+        assert_eq!(summary.quotes[0].text, "Real quote one");
+        assert_eq!(summary.quotes[1].text, "Real quote two");
+        assert!(summary
+            .outcomes
+            .iter()
+            .all(|o| o.low <= o.share && o.share <= o.high));
+
+        let report = crate::report::render_multi_markdown(&summary);
+        assert!(report.contains("95% range"), "{report}");
+        assert!(report.contains("Real quote one"), "{report}");
+        assert!(report.contains("Confidence note"), "{report}");
+        assert!(report.contains("not real-world probabilities"), "{report}");
     }
 
     #[test]

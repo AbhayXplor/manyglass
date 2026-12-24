@@ -45,6 +45,7 @@ The project follows [Semantic Versioning](https://semver.org/) once it reaches 0
 
 ### Changed
 
+- Self-consistency wrapper `SelfConsistent<M>`: samples a request N times, keeps the majority action (first sample on a tie) with the median delta, and takes text/target/reason from the median sample. CLI flag `run --samples N` (1 to 10, default 1); cost scales with N.
 - Model-chosen view changes are damped by `MODEL_DELTA_SCALE` (0.5): one action moves an agent by at most +/-7.5 from the model delta, before the social pull.
 
 <!--

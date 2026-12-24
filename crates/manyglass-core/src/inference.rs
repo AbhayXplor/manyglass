@@ -8,8 +8,9 @@ use std::time::Duration;
 use serde_json::json;
 
 use crate::error::{Error, Result};
-use crate::prompt::truncate_chars;
+use crate::prompt::{parse_action, truncate_chars};
 use crate::rng::Rng;
+use crate::types::{ActionKind, RawAction};
 
 /// One request to a model.
 #[derive(Debug, Clone)]
@@ -42,6 +43,16 @@ pub trait Model: Send + Sync {
 
     /// Run one completion.
     fn complete(&self, request: &CompletionRequest) -> Result<CompletionResponse>;
+}
+
+impl<T: Model + ?Sized> Model for Box<T> {
+    fn name(&self) -> &str {
+        (**self).name()
+    }
+
+    fn complete(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
+        (**self).complete(request)
+    }
 }
 
 fn fnv1a(bytes: &[u8]) -> u64 {
@@ -158,6 +169,91 @@ impl Model for ScriptedModel {
     }
 }
 
+/// Ask a model several times and keep the majority action with the median delta.
+///
+/// Small local models are noisy on one sample. This wrapper samples the same
+/// request `samples` times, takes the most common action (the first sample
+/// wins a tie), and returns the median view change among samples that chose
+/// that action. Text, target, and reason come from the sample closest to the
+/// median. Cost scales with `samples`.
+#[derive(Debug)]
+pub struct SelfConsistent<M> {
+    inner: M,
+    samples: usize,
+}
+
+impl<M> SelfConsistent<M> {
+    /// Wrap a model. Values below 1 are treated as 1.
+    pub fn new(inner: M, samples: usize) -> Self {
+        Self {
+            inner,
+            samples: samples.max(1),
+        }
+    }
+}
+
+impl<M: Model> Model for SelfConsistent<M> {
+    fn name(&self) -> &str {
+        self.inner.name()
+    }
+
+    fn complete(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
+        if self.samples <= 1 {
+            return self.inner.complete(request);
+        }
+        let mut raws: Vec<RawAction> = Vec::with_capacity(self.samples);
+        for _ in 0..self.samples {
+            let response = self.inner.complete(request)?;
+            raws.push(parse_action(&response.text));
+        }
+
+        // Majority action; ties go to the action seen first.
+        let mut counts: Vec<(ActionKind, usize)> = Vec::new();
+        for raw in &raws {
+            match counts.iter_mut().find(|(kind, _)| *kind == raw.action) {
+                Some((_, count)) => *count += 1,
+                None => counts.push((raw.action, 1)),
+            }
+        }
+        let mut winner = counts[0].0;
+        let mut best = counts[0].1;
+        for (kind, count) in &counts[1..] {
+            if *count > best {
+                winner = *kind;
+                best = *count;
+            }
+        }
+
+        let mut chosen: Vec<&RawAction> = raws.iter().filter(|r| r.action == winner).collect();
+        chosen.sort_by(|a, b| {
+            a.delta
+                .partial_cmp(&b.delta)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        let median = chosen[chosen.len() / 2];
+        let text = if median.text.trim().is_empty() {
+            chosen
+                .iter()
+                .map(|r| r.text.trim())
+                .find(|t| !t.is_empty())
+                .unwrap_or("")
+                .to_string()
+        } else {
+            median.text.clone()
+        };
+        let value = json!({
+            "action": winner.as_str(),
+            "target": median.target,
+            "delta": median.delta,
+            "why": median.why,
+            "text": text,
+        });
+        Ok(CompletionResponse {
+            text: value.to_string(),
+        })
+    }
+}
+
 /// Backend for any OpenAI-compatible chat completions endpoint.
 #[derive(Debug)]
 pub struct OpenAiCompat {
@@ -263,6 +359,56 @@ mod tests {
                 | crate::types::ActionKind::Reply
                 | crate::types::ActionKind::Repost
         ));
+    }
+
+    #[test]
+    fn self_consistent_takes_majority_action_and_median_delta() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        struct Flaky;
+        impl Model for Flaky {
+            fn name(&self) -> &str {
+                "flaky-test"
+            }
+            fn complete(&self, _request: &CompletionRequest) -> Result<CompletionResponse> {
+                let replies = [
+                    r#"{"action":"reply","target":2,"delta":4,"why":"near","text":"reply text"}"#,
+                    r#"{"action":"like","target":1,"delta":-9,"why":"other","text":""}"#,
+                    r#"{"action":"reply","target":2,"delta":-6,"why":"low","text":"low text"}"#,
+                    r#"{"action":"reply","target":2,"delta":10,"why":"high","text":"high text"}"#,
+                ];
+                let i = NEXT.fetch_add(1, Ordering::SeqCst) % replies.len();
+                Ok(CompletionResponse {
+                    text: replies[i].to_string(),
+                })
+            }
+        }
+
+        let request = CompletionRequest {
+            system: "s".into(),
+            prompt: "p".into(),
+            max_tokens: 50,
+            temperature: 0.7,
+            json_schema: None,
+        };
+        NEXT.store(0, Ordering::SeqCst);
+        let wrapped = SelfConsistent::new(Flaky, 4);
+        let text = wrapped.complete(&request).unwrap().text;
+        let raw = parse_action(&text);
+        assert_eq!(raw.action, ActionKind::Reply, "majority action wins");
+        assert_eq!(raw.delta, 4.0, "median of -6, 4, 10");
+        assert_eq!(raw.target, Some(2));
+        assert_eq!(raw.text, "reply text", "fields come from the median sample");
+
+        // One sample passes the reply through untouched.
+        NEXT.store(0, Ordering::SeqCst);
+        let single = SelfConsistent::new(Flaky, 1)
+            .complete(&request)
+            .unwrap()
+            .text;
+        assert!(single.contains("\"action\":\"reply\""), "{single}");
+        assert!(single.contains("\"near\""), "{single}");
     }
 
     #[test]

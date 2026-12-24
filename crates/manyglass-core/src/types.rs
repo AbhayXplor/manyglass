@@ -85,6 +85,19 @@ pub enum ActionKind {
     Post,
 }
 
+impl ActionKind {
+    /// Lowercase name used in actions and JSON.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            ActionKind::Ignore => "ignore",
+            ActionKind::Like => "like",
+            ActionKind::Reply => "reply",
+            ActionKind::Repost => "repost",
+            ActionKind::Post => "post",
+        }
+    }
+}
+
 /// What an agent decided, as produced by a model.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RawAction {

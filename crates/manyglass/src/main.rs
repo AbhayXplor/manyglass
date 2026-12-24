@@ -6,7 +6,8 @@ use std::process::ExitCode;
 
 use manyglass_core::{
     providers, render_markdown, render_multi_markdown, serve, simulate, summarize, AppState,
-    CloudModel, Error, Model, OpenAiCompat, Scenario, ScriptedModel, StaticFile, Store,
+    CloudModel, Error, Model, OpenAiCompat, Scenario, ScriptedModel, SelfConsistent, StaticFile,
+    Store,
 };
 
 const UI_INDEX: &str = include_str!("../../../web/index.html");
@@ -40,6 +41,8 @@ RUN OPTIONS:
   --api-key-env VAR           Env var that holds the API key (default: OPENAI_API_KEY)
   --seed N                    Seed for repeatable runs (default: 1)
   --runs N                    Run N seeds (seed..seed+N-1) and print outcome shares (default: 1)
+  --samples N                 Ask the model N times per turn and keep the majority action with
+                              the median delta (1 to 10, default 1). Cost scales with N.
   --rounds N                  Override the scenario round count
   --report FILE               Also write the Markdown report to FILE
   --data DIR                  Data directory (default: ./data or $MANYGLASS_DATA)
@@ -72,6 +75,7 @@ const VALUE_FLAGS: &[&str] = &[
     "--filter",
     "--seed",
     "--runs",
+    "--samples",
     "--rounds",
     "--report",
     "--data",
@@ -234,7 +238,16 @@ fn cmd_run(args: &[String]) -> manyglass_core::Result<()> {
     let rounds = parse_u64(args, "--rounds")?.map(|r| r.min(u32::MAX as u64) as u32);
 
     let data = data_dir(args);
+    let samples = parse_u64(args, "--samples")?.unwrap_or(1);
+    if samples == 0 || samples > 10 {
+        return Err(Error::Invalid("--samples must be from 1 to 10".into()));
+    }
     let backend = make_backend(args, &data)?;
+    let backend: Box<dyn Model> = if samples > 1 {
+        Box::new(SelfConsistent::new(backend, samples as usize))
+    } else {
+        backend
+    };
     if backend.name() == "scripted-test" {
         eprintln!(
             "note: using the scripted test backend. It writes fixed text and is not a real model."
